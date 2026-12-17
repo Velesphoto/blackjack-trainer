@@ -18,6 +18,7 @@
 </head>
 <body>
 <button class="btn ghost cbtn" id="chartBtn">Strategy chart</button>
+<label class="stog" id="sndTog" title="Sound effects"><span class="small">Sound</span><span class="sw"><input type="checkbox" id="sndChk"><i></i></span></label>
 <label class="ptog" id="popTog"><span class="small">Pop-up</span><span class="sw"><input type="checkbox" id="popChk"><i></i></span></label>
 
 <!-- Intro decks and the Practice / Game menus -->
@@ -81,6 +82,11 @@
 <div class="modal" id="progM" hidden role="dialog" aria-modal="true" aria-label="Progress"><div class="mbox">
   <div class="mhead"><h2>Progress</h2><button class="btn ghost sm" id="progX">Close</button></div>
   <div id="progB"></div>
+</div></div>
+
+<div class="modal" id="newM" hidden role="dialog" aria-modal="true" aria-label="What is new"><div class="mbox">
+  <div class="mhead"><h2>What is new</h2><button class="btn ghost sm" id="newX">Got it</button></div>
+  <div id="newB"></div>
 </div></div>
 
 <script>

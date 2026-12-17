@@ -43,7 +43,8 @@ document.addEventListener('keydown', e => {
 /* "Nice!" / "Ouch..." rhythm-game popup at the pressed button */
 function pop(ok) {
   streak = ok ? streak + 1 : 0;
-  if (G && G.gm === 'game' && G.kind === 'table') return;   /* Game Mode shows no per-play feedback */
+  if (G && G.gm === 'game' && G.kind === 'table') return;
+  snd(ok ? 'ok' : 'no');   /* Game Mode shows no per-play feedback */
   if (MINI_ON) { miniMark(ok); return; }
   const r = lastPress && Date.now() - lastPress.t < 2500 ? lastPress.r : null;
   const x = Math.min(Math.max(r ? r.left + r.width / 2 : innerWidth / 2, 90), innerWidth - 90);

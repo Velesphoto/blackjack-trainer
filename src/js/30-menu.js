@@ -9,7 +9,7 @@ function practiceMenu() {
 <div class='mcard' data-i='A♠' style='--rot:-2deg;--i:0;grid-column:1'><h3>Session</h3>
   ${sg('P', 'sys', 'Counting system', SYS_OPTS)}
   <p class='small'>KO is unbalanced and starts each shoe at −4 per deck beyond the first (−20 for six decks). Deviations and the true count use Hi-Lo.</p>
-  ${sl('P', 'every', 'Count check')}${sw('P', 'mode', 'Burst drill')}
+  ${sl('P', 'every', 'Count check')}${sw('P', 'rmid', 'Surprise count checks mid-hand')}${sw('P', 'mode', 'Burst drill')}
   <div class='dr' ${PC.mode ? '' : 'hidden'}>${sl('P', 'speed', 'Flash speed')}${sl('P', 'len', 'Cards per burst')}</div></div>
 <div class='mcard' data-i='K♣' style='--rot:1.5deg;--i:1;grid-column:2'><h3>Play</h3>
   ${sg('P', 'dev', 'Count deviations (Hi-Lo)', [[0, 'Off'], [1, 'Illustrious 18'], [2, 'Advanced']])}
@@ -20,12 +20,16 @@ function practiceMenu() {
 <div class='mcard' data-i='J♥' style='--rot:-1.5deg;--i:3;grid-column:2'><h3>Drills</h3>
   <p class='small'>Quick questions that skip the table. They use the rules in Da Rules.</p>
   <div style='display:flex;flex-wrap:wrap;gap:8px'>
+   <button class='btn sm' data-drill='warm'>2-minute warm-up</button>
    <button class='btn ghost sm' data-drill='basic'>Basic flashcards</button>
    <button class='btn ghost sm' data-drill='index'>Index flashcards</button>
    <button class='btn ghost sm' data-drill='miss' ${n ? '' : 'disabled'}>Mistake review (${n})</button>
    <button class='btn ghost sm' data-drill='deck'>Deck estimation</button>
    <button class='btn ghost sm' data-drill='pairs'>Pair counting</button>
-   <button class='btn ghost sm' data-drill='run'>Full-deck run</button></div>
+   <button class='btn ghost sm' data-drill='run'>Full-deck run</button>
+   <button class='btn ghost sm' data-drill='si'>Surrender and insurance</button>
+   <button class='btn ghost sm' data-drill='bet'>Bet sizing</button></div>
+  <p class='small'>The warm-up is 10 flashcards and one short count burst. Bet sizing uses your own spread and a true count minus 1 ramp.</p>
   <p class='small'>Index flashcards use the Count deviations setting (Illustrious 18 when it is Off).</p></div>
 <div class='mcard' data-i='5♣' style='--rot:1deg;--i:4;grid-column:1'><h3>Daily goal</h3>
   <p><b>${done}</b> of <b>${goal}</b> right counts under 3 seconds today${st ? ` · ${st}-day streak` : ''}</p>
@@ -47,7 +51,9 @@ function gameMenu() {
   <p class='small'>Reach $300 and your next session starts there, then every $100 after. It is saved the moment you reach it. View accuracy scores each play against basic strategy and the Advanced deviations.</p>
   ${sw('G', 'addp', 'Additional players')}<div class='ap' ${GC.addp ? '' : 'hidden'}>${sl('G', 'maxp', 'Max players')}${sw('G', 'rand', 'Randomized throughout')}</div></div>
 <div class='mcard' data-i='A♣' style='--rot:1.5deg;--i:3;grid-column:2;grid-row:3'><h3>Watch the heat</h3>
-  <p class='small'>Big bets at high counts and index plays draw the pit's eye. Skipping an index play, or taking insurance below the index, is a cover play: it cools the heat and costs a little edge. At 100 you are backed off.</p>
+  <p class='small'>Heat runs from 0 to 100 (the bar on the table, or a number in the pop-up). Big bets, especially at a high count or after a sudden jump, add heat, and so do index plays and insurance at a high count. Flat bets and each quiet hand cool it. Cover plays cool it more, at a small cost in edge. At 100 you are backed off.</p>
+  ${sl('G', 'pit', 'Pit')}<p class='small'>Loose builds heat more slowly, Strict faster. Random hides which one you got until the results.</p>
+  ${sw('G', 'vary', 'Vary the table (crowd and cut card)')}
   <button class='btn' id='goBtn'>Sit down</button></div>`;
 }
 
@@ -115,5 +121,6 @@ function launch(kind) {
 }
 function launchDrill(kind) {
   K = buildConfig('practice'); saveSettings();
+  if (kind === 'bet') { startBetDrill(); return; }
   startQuiz(kind);
 }

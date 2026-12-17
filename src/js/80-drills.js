@@ -17,10 +17,11 @@ function startBurst() {
 }
 function renderBurst() {
   const p = G.phase;
-  $('dStat').textContent = `Burst ${G.rounds + (p === 'flash' ? 1 : 0)} · ${K.len} cards at ${K.speed / 1000}s · ${K.rules.decks}-deck shoe · ${Core.SYSTEMS[K.sys].name}`;
-  $('dMsg').innerHTML = G.cm ? `<div class="${G.cm.ok ? 'ok' : 'no'}">${G.cm.t}</div>` : '<div class="small">Cards flash one at a time. Keep the count, then enter it.</div>';
+  $('dStat').textContent = G.warm && p !== 'flash' ? `Warm-up · count burst · ${K.len} cards at ${K.speed / 1000}s` : `Burst ${G.rounds + (p === 'flash' ? 1 : 0)} · ${K.len} cards at ${K.speed / 1000}s · ${K.rules.decks}-deck shoe · ${Core.SYSTEMS[K.sys].name}`;
+  $('dMsg').innerHTML = G.cm ? `<div class="${G.cm.ok ? 'ok' : 'no'}">${G.cm.t}</div>` : `<div class="small">${G.warm ? 'Last part of the warm-up: one short burst. ' : ''}Cards flash one at a time. Keep the count, then enter it.</div>`;
   if (p === 'check') { $('dCtl').innerHTML = ASK_HTML; bindAsk(submitBurst); }
   else if (p === 'flash') $('dCtl').innerHTML = '';
+  else if (p === 'warmdone') { $('dCtl').innerHTML = '<div class="acts"><button class="btn" id="goB">See warm-up results</button></div>'; $('goB').onclick = showResults; focusSoon('goB'); }
   else { $('dCtl').innerHTML = `<div class="acts"><button class="btn" id="goB">${G.rounds ? 'Next burst' : 'Start burst'}</button></div>`; $('goB').onclick = runBurst; focusSoon('goB'); }
   if (p !== 'flash') $('dStage').innerHTML = '';
 }
@@ -46,11 +47,11 @@ function submitBurst() {
   const dt = stopClock(), guess = parseInt(v, 10), r = gradeCount(guess, G.rc, dt);
   G.checks.push(r);
   G.cm = r.ok ? { ok: true, t: `Count ${fmt(G.rc)} is right. ${(dt / 1000).toFixed(1)}s, ${r.pts} points.` } : { ok: false, t: `You said ${fmt(guess)}. The count is ${fmt(G.rc)}. ${(dt / 1000).toFixed(1)}s.` };
-  G.phase = 'idle'; renderBurst(); pop(r.ok);
+  G.phase = G.warm ? 'warmdone' : 'idle'; renderBurst(); pop(r.ok);
 }
 
 /* ---------- flashcards and mistake review ---------- */
-const QRULES = () => K.rules;
+const QRULES = () => (G && G.sub === 'si' ? { ...K.rules, sur: 1 } : K.rules);   /* the surrender drill always plays with late surrender */
 function qEnv(cards, lvl, tc) {
   const two = cards.length === 2, pair = two && val(cards[0]) === val(cards[1]);
   return { rules: QRULES(), lvl, tc, late: false, canD: two, canS: pair, canR: two && QRULES().sur === 1 };
@@ -92,15 +93,29 @@ function genPair() {
 
 function startQuiz(sub) {
   if (sub === 'run') { startDeckRun(); return; }
+  if (sub === 'bet') { startBetDrill(); return; }
   G = { kind: 'quiz', gm: 'practice', sub, n: 0, ok: 0, times: [], miss: [], alive: true, phase: 'ask', q: null, saved: false, checks: [], strat: { ok: 0, n: 0, miss: [] } };
   streak = 0;
   if (sub === 'deck') { G.kind = 'deck'; G.close = 0; G.tcOk = 0; G.tcN = 0; showDrill(); nextDeck(); return; }
   if (sub === 'miss' && !mistakeCount()) { showIntro(); return; }
   showDrill(); nextQ();
 }
-const QTITLE = { basic: 'Basic strategy flashcards', index: 'Index flashcards', miss: 'Mistake review', pairs: 'Pair counting' };
+const QTITLE = { basic: 'Basic strategy flashcards', index: 'Index flashcards', miss: 'Mistake review', pairs: 'Pair counting', warm: 'Warm-up', si: 'Surrender and insurance' };
+const WARM_Q = 10, WARM_LEN = 15;
+/* Surrender and insurance: the two plays that depend on rules and the count */
+const SI_SPOTS = [[16, 10], [16, 9], [16, 11], [15, 10], [15, 9], [15, 11], [14, 10], [14, 11], [17, 11], [13, 10], [12, 10], [16, 8]];
+function genSI() {
+  const lvl = K.dev || 1, ctx = { decks: K.rules.decks, h17: !!K.rules.h17, late: false };
+  if (Math.random() < 0.4 && K.rules.ins) {
+    const tc = pick([-2, -1, 0, 1, 2, 3, 4, 5]), cards = ['10', '6'].map(randomCard), ins = Core.insuranceDecision(lvl, ctx, tc);
+    return { type: 'ins', cards, up: 11, upCard: upCardOf(11), tc, lvl, answer: ins.take ? 'Take' : 'Decline', index: ins.index, note: '' };
+  }
+  const [t, u] = pick(SI_SPOTS), tc = pick([-2, 0, 1, 2, 3, 4]), cards = ['10', String(t - 10)].map(randomCard), env = qEnv(cards, lvl, tc), d = Core.decide(cards, u, env);
+  return { cards, up: u, upCard: upCardOf(u), tc, lvl, env, answer: d.play, note: d.note };
+}
 function nextQ() {
-  const q = G.sub === 'basic' ? genBasic() : G.sub === 'index' ? genIndex() : G.sub === 'pairs' ? genPair() : genMiss();
+  if (G.sub === 'warm' && G.n >= WARM_Q) { warmBurst(); return; }
+  const q = G.sub === 'basic' || (G.sub === 'warm' && G.n % 2 === 0) ? genBasic() : G.sub === 'index' || G.sub === 'warm' ? genIndex() : G.sub === 'pairs' ? genPair() : G.sub === 'si' ? genSI() : genMiss();
   if (!q) { endDrill(); return; }
   G.q = q; G.phase = 'ask'; G.fbk = null; renderQ(); startClock();
 }
@@ -141,9 +156,11 @@ function answerQ(a) {
   }
   G.n++; if (ok) G.ok++; G.times.push(dt); G.phase = 'done';
   if (!ok) G.miss.push(`${q.type === 'ins' ? 'Insurance' : Core.describe(q.cards, q.env.canS)} vs ${upLabel(q.upCard)}${q.tc !== null ? ' at ' + tcFmt(q.tc) : ''}: ${nm(q.answer).toLowerCase()}`);
-  G.fbk = { ok, t: ok ? `${nm(q.answer)} is right.${q.note}` : `${nm(q.answer)} is the play.${q.note}${q.type === 'ins' ? ` Index ${fmt(q.index)}.` : ''}` };
+  let sx = '';
+  if (q.answer === 'R' && !ok) { const f = Core.decide(q.cards, q.up, { ...q.env, canR: false }).play; sx = ` Without surrender the best play is ${nm(f).toLowerCase()}${f === a ? ', which is what you chose' : ''}.`; }
+  G.fbk = { ok, t: ok ? `${nm(q.answer)} is right.${q.note}` : `${nm(q.answer)} is the play.${q.note}${q.type === 'ins' ? ` Index ${fmt(q.index)}.` : ''}${sx}` };
   if (G.sub === 'miss') reviewResult(q.key, ok);
-  else if (!ok && q.type !== 'ins') recordMistake(q.cards, q.up, q.lvl, q.tc || 0);
+  else if (!ok && q.type !== 'ins' && G.sub !== 'si') recordMistake(q.cards, q.up, q.lvl, q.tc || 0);
   renderQ(); pop(ok);
 }
 

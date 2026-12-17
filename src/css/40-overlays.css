@@ -63,3 +63,8 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
 #mini .mk{align-self:center;font:900 20px/1 'DM Sans',sans-serif;text-shadow:0 1px 3px #000}
 #mini .mk.y{color:var(--good)}#mini .mk.n{color:var(--bad)}
 #miniHold{text-align:center;margin-top:22vh}
+#mini .mht{margin-left:8px}
+#mini .mbk{align-self:center;font:500 11px/1.2 'DM Sans',sans-serif;color:#ffffff73;white-space:nowrap}
+#mini.float .mbk{color:#fff;opacity:.6;text-shadow:0 1px 2px #000}
+#mini .mshoe{display:flex;align-items:center;justify-content:center;min-height:60px;font:700 14px/1 'DM Sans',sans-serif;letter-spacing:.14em;color:var(--brass)}
+#mini.float .mshoe{text-shadow:0 1px 3px #000}

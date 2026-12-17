@@ -107,6 +107,7 @@ function stageTotals() {
 
 function renderControls() {
   const c = $('controls'), p = G.phase, game = G.gm === 'game';
+  if (G.ask && p === 'play') { c.innerHTML = ASK_HTML; bindAsk(submitMid); return; }
   if (p === 'bet') {
     if (game) return chipUI();
     c.innerHTML = '<div class="acts"><button class="btn" id="dealBtn">Deal</button></div>'; $('dealBtn').onclick = dealRound; focusSoon('dealBtn');
@@ -139,6 +140,7 @@ function throwChips(amount, hi, from, temp) {
   const felt = document.querySelector('#table .felt'), fr = felt.getBoundingClientRect(), ox = felt.clientLeft, oy = felt.clientTop;
   const sr = stack.getBoundingClientRect(), cr = $('controls').getBoundingClientRect();
   const sx = cr.left - fr.left - ox + cr.width / 2, sy = cr.top - fr.top - oy + cr.height / 2;
+  snd('chip');
   chipList(amount).forEach((d, k) => {
     const slot = from + k; if (slot >= STACK_MAX) return;
     const j = jit(hi, slot), tx = sr.left - fr.left - ox + sr.width / 2 + j.x, ty = sr.bottom - fr.top - oy - 11 - (slot * 4 + j.y);

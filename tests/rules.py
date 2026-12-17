@@ -9,7 +9,7 @@ with sync_playwright() as p:
     b, pg, errs = open_page(p)
     to_menu(pg, 'game')
     def setup(mods, bet=100, cards=()):
-        pg.evaluate("""([m,bet,cards])=>{Object.assign(__bj.GC,{custom:1,tot:0,addp:0},m);launch('game');
+        pg.evaluate("""([m,bet,cards])=>{Object.assign(__bj.GC,{custom:1,tot:0,addp:0,vary:0},m);launch('game');
           const G=__bj.G;G.bet=bet;G.lastBet=bet;
           G.shoe.cards.splice(G.shoe.pos,0,...cards.map(r=>({r:String(r),s:'♠'})))}""", [mods, bet, list(cards)])
         pg.wait_for_timeout(200)

@@ -44,8 +44,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .cbtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:30;padding:8px 14px;background:#120d0acc;backdrop-filter:blur(6px)}
 .ptog{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:152px;z-index:30;display:none;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:#120d0acc;border:1px solid #d6ad5299;color:var(--text)}
 body.tbl .ptog{display:flex}
+.stog{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;z-index:30;display:flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;background:#120d0acc;border:1px solid #d6ad5266;color:var(--text);cursor:pointer}
+@media(max-width:480px){.stog{padding:4px 8px}}
 @media(pointer:coarse){.ptog{display:none!important}}
 @media(max-width:480px){.wrap{padding:54px 8px 8px}.cbtn{padding:6px 10px;font-size:.85rem}}
+body:has(#intro:not([hidden])) .stog{z-index:97;left:auto;right:12px}
 
 /* ===== Table: felt, cards, hands, controls ===== */
 .bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px 4px 4px}
@@ -222,11 +225,17 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
 #mini .mk{align-self:center;font:900 20px/1 'DM Sans',sans-serif;text-shadow:0 1px 3px #000}
 #mini .mk.y{color:var(--good)}#mini .mk.n{color:var(--bad)}
 #miniHold{text-align:center;margin-top:22vh}
+#mini .mht{margin-left:8px}
+#mini .mbk{align-self:center;font:500 11px/1.2 'DM Sans',sans-serif;color:#ffffff73;white-space:nowrap}
+#mini.float .mbk{color:#fff;opacity:.6;text-shadow:0 1px 2px #000}
+#mini .mshoe{display:flex;align-items:center;justify-content:center;min-height:60px;font:700 14px/1 'DM Sans',sans-serif;letter-spacing:.14em;color:var(--brass)}
+#mini.float .mshoe{text-shadow:0 1px 3px #000}
 
 </style>
 </head>
 <body>
 <button class="btn ghost cbtn" id="chartBtn">Strategy chart</button>
+<label class="stog" id="sndTog" title="Sound effects"><span class="small">Sound</span><span class="sw"><input type="checkbox" id="sndChk"><i></i></span></label>
 <label class="ptog" id="popTog"><span class="small">Pop-up</span><span class="sw"><input type="checkbox" id="popChk"><i></i></span></label>
 
 <!-- Intro decks and the Practice / Game menus -->
@@ -290,6 +299,11 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
 <div class="modal" id="progM" hidden role="dialog" aria-modal="true" aria-label="Progress"><div class="mbox">
   <div class="mhead"><h2>Progress</h2><button class="btn ghost sm" id="progX">Close</button></div>
   <div id="progB"></div>
+</div></div>
+
+<div class="modal" id="newM" hidden role="dialog" aria-modal="true" aria-label="What is new"><div class="mbox">
+  <div class="mhead"><h2>What is new</h2><button class="btn ghost sm" id="newX">Got it</button></div>
+  <div id="newB"></div>
 </div></div>
 
 <script>
@@ -584,7 +598,8 @@ document.addEventListener('keydown', e => {
 /* "Nice!" / "Ouch..." rhythm-game popup at the pressed button */
 function pop(ok) {
   streak = ok ? streak + 1 : 0;
-  if (G && G.gm === 'game' && G.kind === 'table') return;   /* Game Mode shows no per-play feedback */
+  if (G && G.gm === 'game' && G.kind === 'table') return;
+  snd(ok ? 'ok' : 'no');   /* Game Mode shows no per-play feedback */
   if (MINI_ON) { miniMark(ok); return; }
   const r = lastPress && Date.now() - lastPress.t < 2500 ? lastPress.r : null;
   const x = Math.min(Math.max(r ? r.left + r.width / 2 : innerWidth / 2, 90), innerWidth - 90);
@@ -641,7 +656,7 @@ const countPoints = ms => Math.round(ms <= 3000 ? 100 : Math.max(40, 100 - (ms -
    All keys start with "bj-". Everything goes through `store` so storage
    failures never break the app.
    ========================================================================== */
-const KEYS = { hist: 'bj-hist', best: 'bj-best', gmStart: 'bj-gm-start', miss: 'bj-miss', days: 'bj-days', goal: 'bj-goal', set: 'bj-set', run: 'bj-deckrun' };
+const KEYS = { hist: 'bj-hist', best: 'bj-best', gmStart: 'bj-gm-start', miss: 'bj-miss', days: 'bj-days', goal: 'bj-goal', set: 'bj-set', run: 'bj-deckrun', spread: 'bj-spread', snd: 'bj-snd', ver: 'bj-ver' };
 
 /* ---------- session history ---------- */
 const loadHist = () => store.get(KEYS.hist, []);
@@ -709,7 +724,7 @@ function exportBackup() {
   return JSON.stringify({
     app: 'shoe-room', v: 1, saved: new Date().toISOString(),
     hist: loadHist(), best: getBest(), gmStart: store.get(KEYS.gmStart, 200),
-    miss: store.get(KEYS.miss, {}), days: store.get(KEYS.days, {}), goal: store.get(KEYS.goal, { target: 50 }), set: store.get(KEYS.set, null), run: store.get(KEYS.run, { best: null, runs: 0 }),
+    miss: store.get(KEYS.miss, {}), days: store.get(KEYS.days, {}), goal: store.get(KEYS.goal, { target: 50 }), set: store.get(KEYS.set, null), run: store.get(KEYS.run, { best: null, runs: 0 }), spread: store.get(KEYS.spread, null),
   });
 }
 /* Returns { ok, msg }. Replaces saved data only after the whole file validates. */
@@ -727,6 +742,7 @@ function importBackup(text) {
   store.set(KEYS.goal, o.goal && num(o.goal.target) ? o.goal : { target: 50 });
   if (o.set && typeof o.set === 'object') store.set(KEYS.set, o.set);
   if (o.run && typeof o.run === 'object') store.set(KEYS.run, o.run);
+  if (o.spread && typeof o.spread === 'object') store.set(KEYS.spread, o.spread);
   return { ok: true, msg: `Restored ${hist.length} sessions.` };
 }
 async function copyText(t) {
@@ -736,21 +752,50 @@ async function copyText(t) {
 }
 
 /* ==========================================================================
+   Sound: small synthesized tones (no audio files). Off by default.
+   ========================================================================== */
+let SND_ON = !!store.get(KEYS.snd, 0), AC = null, lastCard = 0;
+function tone(f, dur, { type = 'sine', vol = 0.05, at = 0, to = null } = {}) {
+  const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function tick(at = 0, vol = 0.04, len = 0.04) {
+  const t = AC.currentTime + at, n = Math.floor(AC.sampleRate * len), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = vol; s.buffer = b; s.connect(f).connect(g).connect(AC.destination); s.start(t);
+}
+function snd(kind) {
+  if (!SND_ON) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    if (kind === 'card') { const n = Date.now(); if (n - lastCard < 70) return; lastCard = n; tick(0, 0.05, 0.05); }
+    else if (kind === 'chip') { tone(1900, 0.05, { type: 'triangle', vol: 0.04 }); tone(1400, 0.06, { type: 'triangle', vol: 0.03, at: 0.05 }); }
+    else if (kind === 'shoe') { [392, 523, 659].forEach((f, i) => tone(f, 0.18, { vol: 0.045, at: i * 0.11 })); }
+    else if (kind === 'ok') { tone(660, 0.1, { vol: 0.04 }); tone(880, 0.16, { vol: 0.04, at: 0.08 }); }
+    else if (kind === 'no') { tone(220, 0.22, { type: 'sawtooth', vol: 0.03, to: 150 }); }
+  } catch (e) {}
+}
+
+/* ==========================================================================
    Menu settings: Practice (PC) and Game (GC) option sets, control builders,
    and the session config K that a launched session reads.
    ========================================================================== */
 const RULE_KEYS = ['decks', 'h17', 'bj', 'sur', 'ins', 'das', 'resplit', 'peek', 'cutLeft', 'maxSplit'];
 const STD = { decks: 6, h17: 1, bj: 1.5, sur: 1, ins: 1, das: 1, resplit: 0, peek: 1, cutLeft: 0.3, maxSplit: 3 };
-const PC = { ...STD, ins: 0, mode: 0, sys: 'hilo', every: 3, dev: 0, tot: 0, addp: 0, maxp: 2, rand: 0, dist: 0, speed: 600, len: 20 };
-const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0 };
+const PC = { ...STD, ins: 0, mode: 0, rmid: 0, sys: 'hilo', every: 3, dev: 0, tot: 0, addp: 0, maxp: 2, rand: 0, dist: 0, speed: 600, len: 20 };
+const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0, pit: 1, vary: 1 };
 const OB = o => (o === 'G' ? GC : PC);
 let K = null; /* session config, set by launch() */
 
 /* slider stops and their labels */
-const STOPS = { decks: [2, 4, 6, 8], bj: [1.2, 1.5, 2.5], every: [0, 1, 2, 3], speed: [1000, 600, 350], len: [10, 20, 30], maxp: [1, 2, 3, 4], maxSplit: [0, 1, 2, 3], cutLeft: [0.3, 0.5, 1, 1.5] };
+const STOPS = { decks: [2, 4, 6, 8], bj: [1.2, 1.5, 2.5], every: [0, 1, 2, 3], speed: [1000, 600, 350], len: [10, 20, 30], maxp: [1, 2, 3, 4], maxSplit: [0, 1, 2, 3], cutLeft: [0.3, 0.5, 1, 1.5], pit: [0, 1, 2, 3] };
 const LAB = {
   decks: v => v + ' decks', bj: v => BJ_LABEL[v], every: v => (v ? 'Every ' + v : 'Off'), speed: v => v / 1000 + 's',
-  len: v => v + ' cards', maxp: v => v, maxSplit: v => v, cutLeft: v => v + (v === 1 ? ' deck' : ' decks') + ' left',
+  len: v => v + ' cards', maxp: v => v, maxSplit: v => v, pit: v => ['Loose', 'Standard', 'Strict', 'Random'][v], cutLeft: v => v + (v === 1 ? ' deck' : ' decks') + ' left',
 };
 const SYS_OPTS = [['hilo', 'Hi-Lo'], ['ko', 'KO'], ['hiopt2', 'Hi-Opt II'], ['omega2', 'Omega II']];
 
@@ -786,12 +831,16 @@ document.addEventListener('input', e => {
 const rulesOf = b => ({ decks: b.decks, h17: b.h17, bj: b.bj, sur: b.sur, ins: b.ins, das: b.das, resplitAces: b.resplit, maxSplit: b.maxSplit, peek: b.peek, cutLeft: b.cutLeft });
 function buildConfig(kind) {
   const g = kind === 'game', base = g ? (GC.custom ? GC : STD) : PC, extra = g ? GC : PC;
-  return {
+  const c = {
     gm: kind, rules: rulesOf(base), sys: g ? 'hilo' : PC.sys, every: g ? 0 : PC.every,
     dev: g || PC.sys !== 'hilo' ? 0 : PC.dev, tot: g ? (GC.custom ? GC.tot : 0) : PC.tot,
     players: extra.addp ? extra.maxp : 0, rand: extra.addp && extra.rand ? 1 : 0, dist: g ? 0 : PC.dist,
     burst: !g && PC.mode, speed: PC.speed, len: PC.len,
+    pit: g ? GC.pit : 1, vary: g ? GC.vary : 0, rmid: !g && PC.rmid ? 1 : 0,
   };
+  /* Game Mode table variety: a random crowd at the table, and a cut card that moves from shoe to shoe */
+  if (g && GC.vary) { if (!GC.addp) { c.players = pick([0, 1, 2, 3, 4]); } c.rand = c.players ? 1 : 0; }
+  return c;
 }
 const gameStart = () => Math.max(200, +store.get(KEYS.gmStart, 200) || 200);
 
@@ -806,6 +855,7 @@ function loadSettings() {
     for (const k of Object.keys(STOPS)) if (k in tgt && !STOPS[k].includes(tgt[k])) tgt[k] = STD[k] !== undefined ? STD[k] : PC[k];
   }
   if (!SYS_OPTS.some(x => x[0] === PC.sys)) PC.sys = 'hilo';
+  if (!STOPS.pit.includes(GC.pit)) GC.pit = 1;
 }
 
 /* ==========================================================================
@@ -819,7 +869,7 @@ function practiceMenu() {
 <div class='mcard' data-i='A♠' style='--rot:-2deg;--i:0;grid-column:1'><h3>Session</h3>
   ${sg('P', 'sys', 'Counting system', SYS_OPTS)}
   <p class='small'>KO is unbalanced and starts each shoe at −4 per deck beyond the first (−20 for six decks). Deviations and the true count use Hi-Lo.</p>
-  ${sl('P', 'every', 'Count check')}${sw('P', 'mode', 'Burst drill')}
+  ${sl('P', 'every', 'Count check')}${sw('P', 'rmid', 'Surprise count checks mid-hand')}${sw('P', 'mode', 'Burst drill')}
   <div class='dr' ${PC.mode ? '' : 'hidden'}>${sl('P', 'speed', 'Flash speed')}${sl('P', 'len', 'Cards per burst')}</div></div>
 <div class='mcard' data-i='K♣' style='--rot:1.5deg;--i:1;grid-column:2'><h3>Play</h3>
   ${sg('P', 'dev', 'Count deviations (Hi-Lo)', [[0, 'Off'], [1, 'Illustrious 18'], [2, 'Advanced']])}
@@ -830,12 +880,16 @@ function practiceMenu() {
 <div class='mcard' data-i='J♥' style='--rot:-1.5deg;--i:3;grid-column:2'><h3>Drills</h3>
   <p class='small'>Quick questions that skip the table. They use the rules in Da Rules.</p>
   <div style='display:flex;flex-wrap:wrap;gap:8px'>
+   <button class='btn sm' data-drill='warm'>2-minute warm-up</button>
    <button class='btn ghost sm' data-drill='basic'>Basic flashcards</button>
    <button class='btn ghost sm' data-drill='index'>Index flashcards</button>
    <button class='btn ghost sm' data-drill='miss' ${n ? '' : 'disabled'}>Mistake review (${n})</button>
    <button class='btn ghost sm' data-drill='deck'>Deck estimation</button>
    <button class='btn ghost sm' data-drill='pairs'>Pair counting</button>
-   <button class='btn ghost sm' data-drill='run'>Full-deck run</button></div>
+   <button class='btn ghost sm' data-drill='run'>Full-deck run</button>
+   <button class='btn ghost sm' data-drill='si'>Surrender and insurance</button>
+   <button class='btn ghost sm' data-drill='bet'>Bet sizing</button></div>
+  <p class='small'>The warm-up is 10 flashcards and one short count burst. Bet sizing uses your own spread and a true count minus 1 ramp.</p>
   <p class='small'>Index flashcards use the Count deviations setting (Illustrious 18 when it is Off).</p></div>
 <div class='mcard' data-i='5♣' style='--rot:1deg;--i:4;grid-column:1'><h3>Daily goal</h3>
   <p><b>${done}</b> of <b>${goal}</b> right counts under 3 seconds today${st ? ` · ${st}-day streak` : ''}</p>
@@ -857,7 +911,9 @@ function gameMenu() {
   <p class='small'>Reach $300 and your next session starts there, then every $100 after. It is saved the moment you reach it. View accuracy scores each play against basic strategy and the Advanced deviations.</p>
   ${sw('G', 'addp', 'Additional players')}<div class='ap' ${GC.addp ? '' : 'hidden'}>${sl('G', 'maxp', 'Max players')}${sw('G', 'rand', 'Randomized throughout')}</div></div>
 <div class='mcard' data-i='A♣' style='--rot:1.5deg;--i:3;grid-column:2;grid-row:3'><h3>Watch the heat</h3>
-  <p class='small'>Big bets at high counts and index plays draw the pit's eye. Skipping an index play, or taking insurance below the index, is a cover play: it cools the heat and costs a little edge. At 100 you are backed off.</p>
+  <p class='small'>Heat runs from 0 to 100 (the bar on the table, or a number in the pop-up). Big bets, especially at a high count or after a sudden jump, add heat, and so do index plays and insurance at a high count. Flat bets and each quiet hand cool it. Cover plays cool it more, at a small cost in edge. At 100 you are backed off.</p>
+  ${sl('G', 'pit', 'Pit')}<p class='small'>Loose builds heat more slowly, Strict faster. Random hides which one you got until the results.</p>
+  ${sw('G', 'vary', 'Vary the table (crowd and cut card)')}
   <button class='btn' id='goBtn'>Sit down</button></div>`;
 }
 
@@ -925,6 +981,7 @@ function launch(kind) {
 }
 function launchDrill(kind) {
   K = buildConfig('practice'); saveSettings();
+  if (kind === 'bet') { startBetDrill(); return; }
   startQuiz(kind);
 }
 
@@ -941,15 +998,21 @@ const R = () => K.rules;
 function stopSessionTimers() { clearTimeout(chatTimer); chatTimer = null; }
 
 /* ---------- shoe and cards ---------- */
+/* With table variety on, the cut card sits a little shallower or deeper in each new shoe */
+function shoeCut() {
+  if (!(K.vary && G.gm === 'game')) return R().cutLeft;
+  return Math.max(R().cutLeft, Math.min(R().decks / 2, R().cutLeft + pick([0, 0, 0.25, 0.5, 1])));
+}
 function newShoe(keepCount) {
   const old = G.rc;
-  G.shoe = Core.makeShoe(R().decks, R().cutLeft);
+  G.cutLeft = shoeCut();
+  G.shoe = Core.makeShoe(R().decks, G.cutLeft);
   G.rc = keepCount ? old : Core.startCount(K.sys, R().decks);
 }
 function deal(up = true) {
   if (Core.cardsLeft(G.shoe) <= 0) newShoe(true);
   const c = G.shoe.cards[G.shoe.pos++];
-  c.id = ++CID;
+  c.id = ++CID; snd('card');
   if (up) G.rc += Core.tag(K.sys, c);
   return c;
 }
@@ -993,6 +1056,7 @@ function startSession() {
   G = {
     kind: 'table', gm: K.gm, rounds: 0, strat: { ok: 0, n: 0, miss: [] }, checks: [], showCount: false, hintMove: false, usedHint: false, usedCount: false,
     bank: g ? st : 1e9, start: st, peak: st, bet: g ? 25 : 10, lastBet: 25, hands: [], others: [], dealer: [], hist: [], log: [], agg: { n: 0, B: 0, D: 0 },
+    t0: Date.now(), pit: K.pit === 3 ? pick([0, 1, 2]) : K.pit, pitRand: K.pit === 3, ws: 0, ls: 0, bw: 0, bl: 0, ask: false,
     heat: 0, baseBet: 0, prevBet: 0, cover: { n: 0, cost: 0 }, phase: 'bet', ins: 0, alive: true, saved: false,
   };
   streak = 0;
@@ -1012,7 +1076,8 @@ function nextRound(first) {
   let note = '';
   if (!first && G.shoe.pos >= G.shoe.cutAt) {
     newShoe(); note = `Fresh shoe shuffled. The count is back to ${fmt(G.rc)}.`;
-    bigText('New Shoe!');
+    bigText('New Shoe!'); miniShoe(); snd('shoe');
+    if (K.vary && G.gm === 'game') note += ` Cut card at ${G.cutLeft} deck${G.cutLeft === 1 ? '' : 's'} left.`;
   }
   document.querySelectorAll('.chip3d.thrown').forEach(e => e.remove());
   note += updateSeats();
@@ -1062,7 +1127,7 @@ function peekStep() {
   const me = G.hands[0], dbj = !!R().peek && val(G.dealer[0]) >= 10 && Core.isBlackjack(G.dealer);
   if (dbj || Core.isBlackjack(me.cards)) { reveal(); settle(); endRound(); }
   else if (me.surr) afterMe();
-  else { G.phase = 'play'; render(); }
+  else { G.phase = 'play'; rollAsk(); render(); }
 }
 
 /* ---------- recording a graded decision ---------- */
@@ -1106,13 +1171,16 @@ function takeIns(y) {
 /* ---------- the player's actions ---------- */
 function act(a) {
   if (G.phase === 'esur') { if (a === 'R') early(true); return; }
-  if (G.phase !== 'play') return;
+  if (G.phase !== 'play' || G.ask) return;
   const h = G.hands[G.cur]; if (!h) return;
   if ((a === 'D' && !canDouble(h)) || (a === 'P' && !canSplit(h)) || (a === 'R' && !canSurr(h)) || (h.fromAce && (a === 'H' || a === 'D'))) return;
   const hi = G.cur, bet0 = h.bet, up = val(G.dealer[0]), env = envFor(h, devLevel()), d = Core.decide(h.cards, up, env), b = d.play;
   const desc = Core.describe(h.cards, env.canS), upT = 'dealer ' + upLabel(G.dealer[0]), ok = a === b;
   gradeRecord(ok, `${desc} vs ${upT}: ${nameOf(b).toLowerCase()} (you chose ${nameOf(a).toLowerCase()})`);
-  G.fb = { ok, t: ok ? `${nameOf(b)} on ${desc} against ${upT} is right.${d.note}` : `${d.note ? 'The count play is' : 'Basic strategy says'} ${nameOf(b).toLowerCase()} on ${desc} against ${upT}.${d.note}` };
+  /* When surrender is the best play, say what the best play would be without it, so hit and stand are not both just "wrong". */
+  let sx = '';
+  if (b === 'R' && !ok) { const f = Core.decide(h.cards, up, { ...env, canR: false }).play; sx = ` Without surrender the best play is ${nameOf(f).toLowerCase()}${f === a ? ', which is what you chose' : ''}.`; }
+  G.fb = { ok, t: ok ? `${nameOf(b)} on ${desc} against ${upT} is right.${d.note}` : `${d.note ? 'The count play is' : 'Basic strategy says'} ${nameOf(b).toLowerCase()} on ${desc} against ${upT}.${d.note}${sx}` };
   if (G.gm === 'game') gameDecision(h, a);
   else if (!ok) recordMistake(h.cards, up, devLevel(), trueC());
 
@@ -1143,7 +1211,7 @@ function advance() {
     if (x.fromAce && !x.done && x.cards.length === 2 && !canSplit(x)) x.done = true;
   }
   while (G.cur < G.hands.length && G.hands[G.cur].done) G.cur++;
-  if (G.cur >= G.hands.length) afterMe(); else render();
+  if (G.cur >= G.hands.length) afterMe(); else { rollAsk(); render(); }
 }
 function afterMe() {
   G.cur = -1;
@@ -1189,6 +1257,7 @@ function settle() {
   if (G.gm === 'game') {
     G.bank += prof; G.result = text + ins + ` (${sgn(prof)})`;
     G.hist.push({ tc: G.tc0, bet: G.bet, prof });
+    if (prof > 0) { G.ws++; G.ls = 0; G.bw = Math.max(G.bw, G.ws); } else if (prof < 0) { G.ls++; G.ws = 0; G.bl = Math.max(G.bl, G.ls); }
     G.peak = Math.max(G.peak, G.bank); saveMilestone(); moneyPop(prof);
     if (G.bank - G.start >= 5 * G.start) G.backedOff = true;   /* a big winner gets noticed too */
   } else G.result = text;
@@ -1221,6 +1290,19 @@ function submitCountValue(guess) {
   G.cm = r.ok ? { ok: true, t: `Count ${fmt(G.rc)} is right. ${(dt / 1000).toFixed(1)}s, ${r.pts} points.` } : { ok: false, t: `You said ${fmt(guess)}. The count is ${fmt(G.rc)}. ${(dt / 1000).toFixed(1)}s.` };
   G.phase = 'between'; render(); pop(r.ok);
 }
+/* Surprise count checks in the middle of a hand (Practice option): answer first, then you may play */
+function rollAsk() {
+  if (!K.rmid || G.gm === 'game' || G.phase !== 'play' || Math.random() > 0.28) return;
+  G.ask = true; startClock();
+}
+function midCount(guess) {
+  if (!G || !G.ask) return;
+  const dt = stopClock(), r = gradeCount(guess, G.rc, dt);
+  G.checks.push(r); G.ask = false;
+  G.cm = r.ok ? { ok: true, t: `Count ${fmt(G.rc)} is right. ${(dt / 1000).toFixed(1)}s, ${r.pts} points.` } : { ok: false, t: `You said ${fmt(guess)}. The count is ${fmt(G.rc)}. ${(dt / 1000).toFixed(1)}s.` };
+  render(); pop(r.ok);
+}
+function submitMid() { const i = $('cnt'), v = i ? i.value.trim() : ''; if (/^-?\d+$/.test(v)) midCount(parseInt(v, 10)); }
 /* shared with the burst drill */
 function gradeCount(guess, actual, dt) {
   const ok = guess === actual, pts = ok ? countPoints(dt) : 0;
@@ -1238,7 +1320,9 @@ function gameDecision(h, a) {
   if (bD !== bB) { if (a === bD) heatAdd(4); else if (a === bB) coverPlay(0.005 * h.bet, 6); }  /* an index play heats; skipping it is cover */
 }
 function coverPlay(cost, cool) { G.cover.n++; G.cover.cost += cost; heatAdd(-cool); toast('Cover play: the pit relaxes a little.'); }
-function heatAdd(x) { G.heat = Math.max(0, Math.min(100, G.heat + x)); if (G.heat >= 100) G.backedOff = true; }
+const PIT_MULT = [0.6, 1, 1.6], PIT_NAME = ['Loose', 'Standard', 'Strict'];
+/* the pit's mood scales how fast heat builds (cooling is the same everywhere) */
+function heatAdd(x) { if (x > 0) x *= PIT_MULT[G.pit == null ? 1 : G.pit]; G.heat = Math.max(0, Math.min(100, G.heat + x)); if (G.heat >= 100) G.backedOff = true; }
 /* A bet far above your usual one draws heat, more so at a high count, and more for a sudden jump. */
 function heatOnBet() {
   const bet = G.bet, tc = G.tc0;
@@ -1364,6 +1448,7 @@ function stageTotals() {
 
 function renderControls() {
   const c = $('controls'), p = G.phase, game = G.gm === 'game';
+  if (G.ask && p === 'play') { c.innerHTML = ASK_HTML; bindAsk(submitMid); return; }
   if (p === 'bet') {
     if (game) return chipUI();
     c.innerHTML = '<div class="acts"><button class="btn" id="dealBtn">Deal</button></div>'; $('dealBtn').onclick = dealRound; focusSoon('dealBtn');
@@ -1396,6 +1481,7 @@ function throwChips(amount, hi, from, temp) {
   const felt = document.querySelector('#table .felt'), fr = felt.getBoundingClientRect(), ox = felt.clientLeft, oy = felt.clientTop;
   const sr = stack.getBoundingClientRect(), cr = $('controls').getBoundingClientRect();
   const sx = cr.left - fr.left - ox + cr.width / 2, sy = cr.top - fr.top - oy + cr.height / 2;
+  snd('chip');
   chipList(amount).forEach((d, k) => {
     const slot = from + k; if (slot >= STACK_MAX) return;
     const j = jit(hi, slot), tx = sr.left - fr.left - ox + sr.width / 2 + j.x, ty = sr.bottom - fr.top - oy - 11 - (slot * 4 + j.y);
@@ -1450,13 +1536,13 @@ function chatter() {
    Picture-in-Picture window (or a floating box when the browser has none).
    ========================================================================== */
 const MINI = el('<div id="mini"></div>');
-let MINI_ON = false, PIPW = null, MB = '', MBET = '', MK = null;
+let MINI_ON = false, PIPW = null, MB = '', MBET = '', MK = null, MSHOE = 0;
 const miniCard = c => `<span class="mc ${'♥♦'.includes(c.s) ? 'r' : ''}">${c.r}</span>`;
 const maxBet = () => Math.max(5, Math.min(500, Math.floor(G.bank / 5) * 5));
 
 /* Faint shortcut reminder shown under your first card */
 function miniHint() {
-  const p = G.phase, h = G.hands[G.cur];
+  const p = G.ask ? 'check' : G.phase, h = G.hands[G.cur];
   if (p === 'bet') return (G.gm === 'game' ? '\u21b5 bet' : '\u21b5 deal') + ' \u00b7 Esc end';
   if (p === 'esur') return 'R sur \u00b7 N play';
   if (p === 'insure') return 'Y ins \u00b7 N no';
@@ -1466,22 +1552,27 @@ function miniHint() {
   return '';
 }
 
+/* New-shoe notice: replaces the cards for a couple of seconds */
+function miniShoe() { MSHOE = Date.now(); if (MINI_ON) later(renderMini, 2100); }
 function renderMini() {
   if (!MINI_ON || !G || G.kind !== 'table') return;
-  const grp = h => `<span class="mg">${h.cards.map(miniCard).join('')}</span>`, p = G.phase, game = G.gm === 'game';
+  const grp = h => `<span class="mg">${h.cards.map(miniCard).join('')}</span>`, p = G.ask ? 'check' : G.phase, game = G.gm === 'game';
   const dl = G.dealer.map((c, i) => (i === 1 && !G.holeUp ? '<span class="mc b"></span>' : miniCard(c))).join('');
   if (p !== 'check') MB = '';
   if (p !== 'bet') MBET = '';
   const mk = MK && Date.now() - MK.t < 1600 ? `<span class="mk ${MK.ok ? 'y' : 'n'}">${MK.ok ? '\u2713' : '\u2717'}</span>` : '';
   const entry = p === 'check' ? `<span class="mbx">${MB || '_'}</span>` : p === 'bet' && game ? `<span class="mbx">$${MBET || G.lastBet}</span>` : '';
+  if (Date.now() - MSHOE < 2000) { MINI.innerHTML = '<div class="mshoe">NEW SHOE</div>'; return; }
+  const heat = game ? `<span class="mht">heat ${Math.round(G.heat)}/100</span>` : '';
+  const bank = game && p === 'bet' ? `<span class="mbk">${usd(G.bank)}</span>` : '';
   MINI.innerHTML = `<div class="mrow">${dl ? `<span class="mg">${dl}</span>` : ''}${G.others.map(grp).join('')}</div>
-    <div class="mrow"><div class="mme">${G.hands.length ? G.hands.map(grp).join('') : '<span class="mg"><span class="mc e"></span></span>'}<div class="mh">${miniHint()}</div></div>${entry}${mk}</div>`;
+    <div class="mrow"><div class="mme">${G.hands.length ? G.hands.map(grp).join('') : '<span class="mg"><span class="mc e"></span></span>'}<div class="mh">${miniHint()}${heat}</div></div>${entry}${bank}${mk}</div>`;
 }
 function miniMark(ok) { MK = { ok, t: Date.now() }; renderMini(); later(renderMini, 1700); }
 
 function miniKey(e) {
   if (!MINI_ON || !G || G.kind !== 'table' || e.ctrlKey || e.metaKey) return;
-  const k = e.key, K_ = k.toUpperCase(), p = G.phase;
+  const k = e.key, K_ = k.toUpperCase(), p = G.ask ? 'check' : G.phase;
   if (k === 'Escape') { e.preventDefault(); showResults(); return; }
   if (p === 'bet') {
     if (G.gm === 'game' && /^[0-9]$/.test(k)) MBET = (MBET + k).slice(0, 3);
@@ -1500,7 +1591,7 @@ function miniKey(e) {
     else if (k === '-') MB = MB.startsWith('-') ? MB.slice(1) : '-' + MB;
     else if (k === '+') MB = MB.replace('-', '');
     else if (k === 'Backspace') MB = MB.slice(0, -1);
-    else if (k === 'Enter' && /^-?\d+$/.test(MB)) { const v = parseInt(MB, 10); MB = ''; submitCountValue(v); return; }
+    else if (k === 'Enter' && /^-?\d+$/.test(MB)) { const v = parseInt(MB, 10); MB = ''; G.ask ? midCount(v) : submitCountValue(v); return; }
     e.preventDefault(); renderMini();
   } else if (p === 'between' && (k === 'Enter' || k === ' ')) { e.preventDefault(); nextRound(); }
 }
@@ -1614,7 +1705,7 @@ function accHTML() {
 $('accBtn').onclick = () => { $('accB').innerHTML = accHTML(); $('accM').hidden = false; };
 $('accX').onclick = () => ($('accM').hidden = true);
 $('accM').onclick = e => { if (e.target.id === 'accM') e.target.hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
 
 /* ---------- results ---------- */
 function showResults() {
@@ -1625,6 +1716,8 @@ function showResults() {
   $('results').hidden = false; document.body.classList.remove('prac', 'tbl');
   if (G.kind === 'table' && G.gm === 'game') gameResults();
   else if (G.kind === 'deckrun') deckRunResults();
+  else if (G.kind === 'bet') betResults();
+  else if (G.kind === 'burst' && G.warm) warmResults();
   else if (G.kind === 'quiz' || G.kind === 'deck') quizResults();
   else practiceResults();
 }
@@ -1651,6 +1744,13 @@ function practiceResults() {
   if ($('revBtn')) $('revBtn').onclick = () => launchDrill('miss');
 }
 
+/* hands per hour from the real time at the table (needs a minute of play to mean anything) */
+function paceTile() {
+  const ms = Date.now() - G.t0;
+  if (ms < 60000 || G.rounds < 3) return tile('Pace', '–', 'Play a little longer for a pace reading');
+  const hph = Math.round(G.rounds / (ms / 3600000));
+  return tile('Pace', hph + ' hands/hour', 'A full table deals about 60 to 100 hands an hour; heads-up is much faster. Faster means more hands and less time to think.');
+}
 function gameResults() {
   const net = G.bank - G.start, L = G.agg, n = L.n, pct = k => (n ? Math.round(L[k] / n * 100) + '%' : '–');
   const pos = G.hist.filter(h => h.tc >= 1), neg = G.hist.filter(h => h.tc <= -1), av = (a, f) => (a.length ? a.reduce((s, x) => s + f(x), 0) / a.length : 0);
@@ -1662,6 +1762,8 @@ function gameResults() {
   $('results').innerHTML = `<div class="grade"><div class="g" style="font-size:3rem">${sgn(net)}</div><div><h2>${G.backedOff ? 'Backed off' : 'Session over'}</h2><div class="small">${G.rounds} hands · started ${usd(G.start)}, finished ${usd(G.bank)} · next session starts at ${usd(next)}</div></div></div>
   <div class="grid">${tile('Basic strategy accuracy', pct('B'), n + ' decisions')}${tile('Accuracy with Advanced count plays', pct('D'))}
   ${spread}${tile('Heat at the end', Math.round(G.heat) + ' of 100', `${G.cover.n} cover plays, about ${usd(G.cover.cost)} of edge given up (estimate)`)}
+  ${paceTile()}${tile('Pit', G.pitRand ? `Random: ${PIT_NAME[G.pit]}` : PIT_NAME[G.pit], G.pit === 2 ? 'Strict: heat built 60% faster than normal.' : G.pit === 0 ? 'Loose: heat built 40% slower than normal.' : 'Standard: heat built at the normal rate.')}
+  ${tile('Streaks', `${G.bw} wins · ${G.bl} losses`, 'Longest run of winning hands and of losing hands')}
   ${tl('Hands at a positive count (+1 or higher)', pos)}${tl('Hands at a negative count (−1 or lower)', neg)}</div>
   <p><button class="btn" id="again">Back to menu</button> ${mistakeCount() ? '<button class="btn ghost" id="revBtn">Drill my mistakes</button>' : ''}</p>`;
   $('again').onclick = showIntro;
@@ -1742,10 +1844,11 @@ function startBurst() {
 }
 function renderBurst() {
   const p = G.phase;
-  $('dStat').textContent = `Burst ${G.rounds + (p === 'flash' ? 1 : 0)} · ${K.len} cards at ${K.speed / 1000}s · ${K.rules.decks}-deck shoe · ${Core.SYSTEMS[K.sys].name}`;
-  $('dMsg').innerHTML = G.cm ? `<div class="${G.cm.ok ? 'ok' : 'no'}">${G.cm.t}</div>` : '<div class="small">Cards flash one at a time. Keep the count, then enter it.</div>';
+  $('dStat').textContent = G.warm && p !== 'flash' ? `Warm-up · count burst · ${K.len} cards at ${K.speed / 1000}s` : `Burst ${G.rounds + (p === 'flash' ? 1 : 0)} · ${K.len} cards at ${K.speed / 1000}s · ${K.rules.decks}-deck shoe · ${Core.SYSTEMS[K.sys].name}`;
+  $('dMsg').innerHTML = G.cm ? `<div class="${G.cm.ok ? 'ok' : 'no'}">${G.cm.t}</div>` : `<div class="small">${G.warm ? 'Last part of the warm-up: one short burst. ' : ''}Cards flash one at a time. Keep the count, then enter it.</div>`;
   if (p === 'check') { $('dCtl').innerHTML = ASK_HTML; bindAsk(submitBurst); }
   else if (p === 'flash') $('dCtl').innerHTML = '';
+  else if (p === 'warmdone') { $('dCtl').innerHTML = '<div class="acts"><button class="btn" id="goB">See warm-up results</button></div>'; $('goB').onclick = showResults; focusSoon('goB'); }
   else { $('dCtl').innerHTML = `<div class="acts"><button class="btn" id="goB">${G.rounds ? 'Next burst' : 'Start burst'}</button></div>`; $('goB').onclick = runBurst; focusSoon('goB'); }
   if (p !== 'flash') $('dStage').innerHTML = '';
 }
@@ -1771,11 +1874,11 @@ function submitBurst() {
   const dt = stopClock(), guess = parseInt(v, 10), r = gradeCount(guess, G.rc, dt);
   G.checks.push(r);
   G.cm = r.ok ? { ok: true, t: `Count ${fmt(G.rc)} is right. ${(dt / 1000).toFixed(1)}s, ${r.pts} points.` } : { ok: false, t: `You said ${fmt(guess)}. The count is ${fmt(G.rc)}. ${(dt / 1000).toFixed(1)}s.` };
-  G.phase = 'idle'; renderBurst(); pop(r.ok);
+  G.phase = G.warm ? 'warmdone' : 'idle'; renderBurst(); pop(r.ok);
 }
 
 /* ---------- flashcards and mistake review ---------- */
-const QRULES = () => K.rules;
+const QRULES = () => (G && G.sub === 'si' ? { ...K.rules, sur: 1 } : K.rules);   /* the surrender drill always plays with late surrender */
 function qEnv(cards, lvl, tc) {
   const two = cards.length === 2, pair = two && val(cards[0]) === val(cards[1]);
   return { rules: QRULES(), lvl, tc, late: false, canD: two, canS: pair, canR: two && QRULES().sur === 1 };
@@ -1817,15 +1920,29 @@ function genPair() {
 
 function startQuiz(sub) {
   if (sub === 'run') { startDeckRun(); return; }
+  if (sub === 'bet') { startBetDrill(); return; }
   G = { kind: 'quiz', gm: 'practice', sub, n: 0, ok: 0, times: [], miss: [], alive: true, phase: 'ask', q: null, saved: false, checks: [], strat: { ok: 0, n: 0, miss: [] } };
   streak = 0;
   if (sub === 'deck') { G.kind = 'deck'; G.close = 0; G.tcOk = 0; G.tcN = 0; showDrill(); nextDeck(); return; }
   if (sub === 'miss' && !mistakeCount()) { showIntro(); return; }
   showDrill(); nextQ();
 }
-const QTITLE = { basic: 'Basic strategy flashcards', index: 'Index flashcards', miss: 'Mistake review', pairs: 'Pair counting' };
+const QTITLE = { basic: 'Basic strategy flashcards', index: 'Index flashcards', miss: 'Mistake review', pairs: 'Pair counting', warm: 'Warm-up', si: 'Surrender and insurance' };
+const WARM_Q = 10, WARM_LEN = 15;
+/* Surrender and insurance: the two plays that depend on rules and the count */
+const SI_SPOTS = [[16, 10], [16, 9], [16, 11], [15, 10], [15, 9], [15, 11], [14, 10], [14, 11], [17, 11], [13, 10], [12, 10], [16, 8]];
+function genSI() {
+  const lvl = K.dev || 1, ctx = { decks: K.rules.decks, h17: !!K.rules.h17, late: false };
+  if (Math.random() < 0.4 && K.rules.ins) {
+    const tc = pick([-2, -1, 0, 1, 2, 3, 4, 5]), cards = ['10', '6'].map(randomCard), ins = Core.insuranceDecision(lvl, ctx, tc);
+    return { type: 'ins', cards, up: 11, upCard: upCardOf(11), tc, lvl, answer: ins.take ? 'Take' : 'Decline', index: ins.index, note: '' };
+  }
+  const [t, u] = pick(SI_SPOTS), tc = pick([-2, 0, 1, 2, 3, 4]), cards = ['10', String(t - 10)].map(randomCard), env = qEnv(cards, lvl, tc), d = Core.decide(cards, u, env);
+  return { cards, up: u, upCard: upCardOf(u), tc, lvl, env, answer: d.play, note: d.note };
+}
 function nextQ() {
-  const q = G.sub === 'basic' ? genBasic() : G.sub === 'index' ? genIndex() : G.sub === 'pairs' ? genPair() : genMiss();
+  if (G.sub === 'warm' && G.n >= WARM_Q) { warmBurst(); return; }
+  const q = G.sub === 'basic' || (G.sub === 'warm' && G.n % 2 === 0) ? genBasic() : G.sub === 'index' || G.sub === 'warm' ? genIndex() : G.sub === 'pairs' ? genPair() : G.sub === 'si' ? genSI() : genMiss();
   if (!q) { endDrill(); return; }
   G.q = q; G.phase = 'ask'; G.fbk = null; renderQ(); startClock();
 }
@@ -1866,9 +1983,11 @@ function answerQ(a) {
   }
   G.n++; if (ok) G.ok++; G.times.push(dt); G.phase = 'done';
   if (!ok) G.miss.push(`${q.type === 'ins' ? 'Insurance' : Core.describe(q.cards, q.env.canS)} vs ${upLabel(q.upCard)}${q.tc !== null ? ' at ' + tcFmt(q.tc) : ''}: ${nm(q.answer).toLowerCase()}`);
-  G.fbk = { ok, t: ok ? `${nm(q.answer)} is right.${q.note}` : `${nm(q.answer)} is the play.${q.note}${q.type === 'ins' ? ` Index ${fmt(q.index)}.` : ''}` };
+  let sx = '';
+  if (q.answer === 'R' && !ok) { const f = Core.decide(q.cards, q.up, { ...q.env, canR: false }).play; sx = ` Without surrender the best play is ${nm(f).toLowerCase()}${f === a ? ', which is what you chose' : ''}.`; }
+  G.fbk = { ok, t: ok ? `${nm(q.answer)} is right.${q.note}` : `${nm(q.answer)} is the play.${q.note}${q.type === 'ins' ? ` Index ${fmt(q.index)}.` : ''}${sx}` };
   if (G.sub === 'miss') reviewResult(q.key, ok);
-  else if (!ok && q.type !== 'ins') recordMistake(q.cards, q.up, q.lvl, q.tc || 0);
+  else if (!ok && q.type !== 'ins' && G.sub !== 'si') recordMistake(q.cards, q.up, q.lvl, q.tc || 0);
   renderQ(); pop(ok);
 }
 
@@ -1985,6 +2104,75 @@ function deckRunResults() {
 }
 
 /* ==========================================================================
+   Warm-up (flashcards, then one short burst) and the bet-sizing drill
+   ========================================================================== */
+function warmBurst() {
+  const prev = { ok: G.ok, n: G.n, times: G.times, miss: G.miss };
+  K = { ...K, len: WARM_LEN, speed: 600 };
+  startBurst(); G.warm = prev; renderBurst();
+}
+function warmResults() {
+  const p = G.warm, qp = p.n ? Math.round(p.ok / p.n * 100) : 0, c = G.checks[0];
+  const avg = p.times.length ? p.times.reduce((a, b) => a + b, 0) / p.times.length / 1000 : null;
+  $('results').innerHTML = `<div class="grade"><div class="g">${gradeOf(Math.round(((qp) + (c && c.ok ? 100 : 0)) / 2))}</div><div><h2>Warm-up done</h2><div class="small">${p.n} flashcards and one ${WARM_LEN}-card count burst</div></div></div>
+    <div class="grid">${tile('Flashcards', `${p.ok} of ${p.n}`, avg ? `Average ${avg.toFixed(1)}s` : '')}${tile('Count burst', c ? (c.ok ? 'Right' : 'Off') : '–', c ? `Said ${fmt(c.guess)}, actual ${fmt(c.actual)} · ${(c.dt / 1000).toFixed(1)}s` : 'Not answered')}</div>
+    ${p.miss.length ? miniTitle('Missed') + `<ul class="miss">${p.miss.slice(-10).map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <p style="margin-top:16px"><button class="btn" id="again">Back to menu</button></p>`;
+  $('again').onclick = showIntro;
+}
+
+/* ---------- bet sizing: you set a spread, then size a bet at each true count ---------- */
+const SPREAD_U = [10, 25, 50, 100], SPREAD_S = [4, 8, 12, 16];
+const spreadPref = () => { const s = store.get(KEYS.spread, null) || {}; return { u: SPREAD_U.includes(s.u) ? s.u : 25, s: SPREAD_S.includes(s.s) ? s.s : 8 }; };
+const rampUnits = (tc, S) => Math.max(1, Math.min(S, Math.floor(tc) - 1));
+function startBetDrill() {
+  G = { kind: 'bet', gm: 'practice', alive: true, phase: 'setup', sp: spreadPref(), rows: [], n: 0, ok: 0, near: 0, left: 0, saved: false, checks: [], strat: { ok: 0, n: 0, miss: [] } };
+  streak = 0; showDrill(); renderBet();
+}
+function renderBet() {
+  const sp = G.sp, p = G.phase, seg = (k, arr, f) => `<div class="seg" data-bs="${k}" style="margin:6px 0">${arr.map(v => `<button data-v="${v}" aria-pressed="${sp[k] === v}">${f(v)}</button>`).join('')}</div>`;
+  $('dStat').textContent = p === 'setup' ? 'Bet sizing · set your spread' : `Bet sizing · ${G.ok} exact, ${G.near} within one unit of ${G.n} · about ${usd(G.left)} of edge left`;
+  if (p === 'setup') {
+    $('dStage').innerHTML = `<div style="max-width:420px"><div class="small">Base bet</div>${seg('u', SPREAD_U, v => '$' + v)}<div class="small">Biggest spread (units)</div>${seg('s', SPREAD_S, v => '1 to ' + v)}
+      <div class="small" style="margin-top:8px">You will see a true count and size your bet. The answer is the true count minus 1, capped at your biggest spread: 1 unit at +2 or lower.</div></div>`;
+    $('dMsg').innerHTML = ''; $('dCtl').innerHTML = '<div class="acts"><button class="btn" id="betStart">Start</button></div>';
+    document.querySelectorAll('[data-bs]').forEach(g => (g.onclick = e => { const b = e.target.closest('button'); if (!b) return; sp[g.dataset.bs] = +b.dataset.v; store.set(KEYS.spread, sp); renderBet(); }));
+    $('betStart').onclick = nextBet; focusSoon('betStart');
+    return;
+  }
+  const q = G.q;
+  $('dStage').innerHTML = `<div class="q"><div class="small">True count</div><div class="qtc" style="font-size:2.4rem">${tcFmt(q.tc)}</div><div class="small">Your spread: 1 to ${sp.s} units of ${usd(sp.u)}</div></div>`;
+  $('dMsg').innerHTML = G.fbk ? `<div class="${G.fbk.ok ? 'ok' : 'no'}">${G.fbk.t}</div>` : '<div class="small">How many units do you bet?</div>';
+  if (p === 'ask') {
+    const us = []; for (let u = 1; u <= sp.s; u++) us.push(u);
+    $('dCtl').innerHTML = `<div class="acts" style="max-width:560px">${us.map(u => `<button class="btn ghost" data-u="${u}">${u}<br><small>${usd(u * sp.u)}</small></button>`).join('')}</div>`;
+    $('dCtl').querySelectorAll('[data-u]').forEach(b => (b.onclick = () => answerBet(+b.dataset.u)));
+  } else { $('dCtl').innerHTML = '<div class="acts"><button class="btn" id="qNext">Next</button></div>'; $('qNext').onclick = nextBet; focusSoon('qNext'); }
+}
+function nextBet() { G.q = { tc: Math.round(rand(-3, 8)) }; G.phase = 'ask'; G.fbk = null; renderBet(); }
+function answerBet(u) {
+  if (G.phase !== 'ask') return;
+  const { s, u: unit } = G.sp, tc = G.q.tc, right = rampUnits(tc, s), edge = Core.edgePct(K.rules, tc) / 100;
+  const under = Math.max(0, right - u) * unit * Math.max(edge, 0), over = Math.max(0, u - right) * unit * Math.max(-edge, 0), loss = under + over;
+  const exact = u === right, near = Math.abs(u - right) <= 1;
+  G.n++; if (exact) G.ok++; else if (near) G.near++; G.left += loss;
+  G.rows.push({ tc, u, right, loss });
+  if (!exact && !near) G.strat.miss.push(`True count ${tcFmt(tc)}: ${right} unit${right === 1 ? '' : 's'} (you bet ${u})`);
+  const why = exact ? '' : u < right ? ` Too small: about ${usd(loss)} of edge left on the table.` : edge < 0 ? ` Too big for a count this low: about ${usd(loss)} of expected loss.` : ' Bigger than the ramp: more risk and more pit attention, not less edge.';
+  G.fbk = { ok: exact || near, t: `${exact ? 'Right: ' : near ? 'Close: ' : ''}at ${tcFmt(tc)} the ramp bets ${right} unit${right === 1 ? '' : 's'} (${usd(right * unit)}). You bet ${u}.${why}` };
+  G.phase = 'done'; renderBet(); pop(exact || near);
+}
+function betResults() {
+  const n = G.n, sp = G.sp, avgErr = n ? G.rows.reduce((a, r) => a + Math.abs(r.u - r.right), 0) / n : 0;
+  $('results').innerHTML = !n ? '<div class="grade"><div><h2>No bets yet</h2></div></div><p><button class="btn" id="again">Back to menu</button></p>' :
+    `<div class="grade"><div class="g">${Math.round((G.ok + G.near) / n * 100)}%</div><div><h2>Bet sizing</h2><div class="small">Within one unit of the ramp · 1 to ${sp.s} spread of ${usd(sp.u)}</div></div></div>
+    <div class="grid">${tile('Exact', `${G.ok} of ${n}`, 'Matched the true count minus 1 ramp')}${tile('Average miss', avgErr.toFixed(1) + ' units', 'Distance from the ramp')}${tile('Edge left on the table', usd(G.left), 'Estimate: undersized bets at a positive count, and bets above one unit at a negative edge')}</div>
+    ${G.strat.miss.length ? miniTitle('Missed by more than one unit') + `<ul class="miss">${G.strat.miss.slice(-10).map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <p style="margin-top:16px"><button class="btn" id="again">Back to menu</button></p>`;
+  $('again').onclick = showIntro;
+}
+
+/* ==========================================================================
    Wiring and start-up
    ========================================================================== */
 $('controls').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a); });
@@ -2016,7 +2204,33 @@ $('tHint').onchange = e => { G.hintMove = e.target.checked; if (G.hintMove) G.us
 $('end').onclick = showResults;
 
 /* test hook (read-only view of internals for the browser tests) */
-window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC };
+window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC, heatAdd };
+
+/* sound toggle */
+$('sndChk').checked = SND_ON;
+$('sndChk').onchange = e => { SND_ON = e.target.checked; store.set(KEYS.snd, SND_ON ? 1 : 0); snd('ok'); };
+
+/* what's new: shown once per update to people who have used the app before */
+const APP_VER = '2026-12-17';
+const WHATS_NEW = [
+  'Pop-up: shows heat out of 100, your bankroll while betting, and a New Shoe notice.',
+  'Warm-up drill, Surrender and insurance drill, and a Bet sizing drill with your own spread.',
+  'Practice: optional surprise count checks in the middle of a hand.',
+  'Game Mode: pick a Loose, Standard, Strict or Random pit, and a table that varies its crowd and cut card. Pace and streaks show in the results.',
+  'Strategy feedback now says what to do without surrender when surrender is the best play.',
+  'Optional sound effects (top left), off by default.',
+];
+function showNew() {
+  const seen = store.get(KEYS.ver, null);
+  if (seen === APP_VER) return;
+  store.set(KEYS.ver, APP_VER);
+  if (seen === null && !store.get(KEYS.hist, []).length && !store.get(KEYS.set, null)) return;   /* a first visit has nothing to compare against */
+  $('newB').innerHTML = '<ul class="miss">' + WHATS_NEW.map(x => `<li>${x}</li>`).join('') + '</ul>';
+  $('newM').hidden = false; $('newX').focus();
+}
+$('newX').onclick = () => ($('newM').hidden = true);
+$('newM').onclick = e => { if (e.target.id === 'newM') e.target.hidden = true; };
+setTimeout(showNew, 600);
 
 /* start: restore menu choices, show the intro decks */
 loadSettings();

@@ -11,15 +11,21 @@ const R = () => K.rules;
 function stopSessionTimers() { clearTimeout(chatTimer); chatTimer = null; }
 
 /* ---------- shoe and cards ---------- */
+/* With table variety on, the cut card sits a little shallower or deeper in each new shoe */
+function shoeCut() {
+  if (!(K.vary && G.gm === 'game')) return R().cutLeft;
+  return Math.max(R().cutLeft, Math.min(R().decks / 2, R().cutLeft + pick([0, 0, 0.25, 0.5, 1])));
+}
 function newShoe(keepCount) {
   const old = G.rc;
-  G.shoe = Core.makeShoe(R().decks, R().cutLeft);
+  G.cutLeft = shoeCut();
+  G.shoe = Core.makeShoe(R().decks, G.cutLeft);
   G.rc = keepCount ? old : Core.startCount(K.sys, R().decks);
 }
 function deal(up = true) {
   if (Core.cardsLeft(G.shoe) <= 0) newShoe(true);
   const c = G.shoe.cards[G.shoe.pos++];
-  c.id = ++CID;
+  c.id = ++CID; snd('card');
   if (up) G.rc += Core.tag(K.sys, c);
   return c;
 }
@@ -63,6 +69,7 @@ function startSession() {
   G = {
     kind: 'table', gm: K.gm, rounds: 0, strat: { ok: 0, n: 0, miss: [] }, checks: [], showCount: false, hintMove: false, usedHint: false, usedCount: false,
     bank: g ? st : 1e9, start: st, peak: st, bet: g ? 25 : 10, lastBet: 25, hands: [], others: [], dealer: [], hist: [], log: [], agg: { n: 0, B: 0, D: 0 },
+    t0: Date.now(), pit: K.pit === 3 ? pick([0, 1, 2]) : K.pit, pitRand: K.pit === 3, ws: 0, ls: 0, bw: 0, bl: 0, ask: false,
     heat: 0, baseBet: 0, prevBet: 0, cover: { n: 0, cost: 0 }, phase: 'bet', ins: 0, alive: true, saved: false,
   };
   streak = 0;
@@ -82,7 +89,8 @@ function nextRound(first) {
   let note = '';
   if (!first && G.shoe.pos >= G.shoe.cutAt) {
     newShoe(); note = `Fresh shoe shuffled. The count is back to ${fmt(G.rc)}.`;
-    bigText('New Shoe!');
+    bigText('New Shoe!'); miniShoe(); snd('shoe');
+    if (K.vary && G.gm === 'game') note += ` Cut card at ${G.cutLeft} deck${G.cutLeft === 1 ? '' : 's'} left.`;
   }
   document.querySelectorAll('.chip3d.thrown').forEach(e => e.remove());
   note += updateSeats();
@@ -132,7 +140,7 @@ function peekStep() {
   const me = G.hands[0], dbj = !!R().peek && val(G.dealer[0]) >= 10 && Core.isBlackjack(G.dealer);
   if (dbj || Core.isBlackjack(me.cards)) { reveal(); settle(); endRound(); }
   else if (me.surr) afterMe();
-  else { G.phase = 'play'; render(); }
+  else { G.phase = 'play'; rollAsk(); render(); }
 }
 
 /* ---------- recording a graded decision ---------- */
@@ -176,13 +184,16 @@ function takeIns(y) {
 /* ---------- the player's actions ---------- */
 function act(a) {
   if (G.phase === 'esur') { if (a === 'R') early(true); return; }
-  if (G.phase !== 'play') return;
+  if (G.phase !== 'play' || G.ask) return;
   const h = G.hands[G.cur]; if (!h) return;
   if ((a === 'D' && !canDouble(h)) || (a === 'P' && !canSplit(h)) || (a === 'R' && !canSurr(h)) || (h.fromAce && (a === 'H' || a === 'D'))) return;
   const hi = G.cur, bet0 = h.bet, up = val(G.dealer[0]), env = envFor(h, devLevel()), d = Core.decide(h.cards, up, env), b = d.play;
   const desc = Core.describe(h.cards, env.canS), upT = 'dealer ' + upLabel(G.dealer[0]), ok = a === b;
   gradeRecord(ok, `${desc} vs ${upT}: ${nameOf(b).toLowerCase()} (you chose ${nameOf(a).toLowerCase()})`);
-  G.fb = { ok, t: ok ? `${nameOf(b)} on ${desc} against ${upT} is right.${d.note}` : `${d.note ? 'The count play is' : 'Basic strategy says'} ${nameOf(b).toLowerCase()} on ${desc} against ${upT}.${d.note}` };
+  /* When surrender is the best play, say what the best play would be without it, so hit and stand are not both just "wrong". */
+  let sx = '';
+  if (b === 'R' && !ok) { const f = Core.decide(h.cards, up, { ...env, canR: false }).play; sx = ` Without surrender the best play is ${nameOf(f).toLowerCase()}${f === a ? ', which is what you chose' : ''}.`; }
+  G.fb = { ok, t: ok ? `${nameOf(b)} on ${desc} against ${upT} is right.${d.note}` : `${d.note ? 'The count play is' : 'Basic strategy says'} ${nameOf(b).toLowerCase()} on ${desc} against ${upT}.${d.note}${sx}` };
   if (G.gm === 'game') gameDecision(h, a);
   else if (!ok) recordMistake(h.cards, up, devLevel(), trueC());
 
@@ -213,7 +224,7 @@ function advance() {
     if (x.fromAce && !x.done && x.cards.length === 2 && !canSplit(x)) x.done = true;
   }
   while (G.cur < G.hands.length && G.hands[G.cur].done) G.cur++;
-  if (G.cur >= G.hands.length) afterMe(); else render();
+  if (G.cur >= G.hands.length) afterMe(); else { rollAsk(); render(); }
 }
 function afterMe() {
   G.cur = -1;
@@ -259,6 +270,7 @@ function settle() {
   if (G.gm === 'game') {
     G.bank += prof; G.result = text + ins + ` (${sgn(prof)})`;
     G.hist.push({ tc: G.tc0, bet: G.bet, prof });
+    if (prof > 0) { G.ws++; G.ls = 0; G.bw = Math.max(G.bw, G.ws); } else if (prof < 0) { G.ls++; G.ws = 0; G.bl = Math.max(G.bl, G.ls); }
     G.peak = Math.max(G.peak, G.bank); saveMilestone(); moneyPop(prof);
     if (G.bank - G.start >= 5 * G.start) G.backedOff = true;   /* a big winner gets noticed too */
   } else G.result = text;
@@ -291,6 +303,19 @@ function submitCountValue(guess) {
   G.cm = r.ok ? { ok: true, t: `Count ${fmt(G.rc)} is right. ${(dt / 1000).toFixed(1)}s, ${r.pts} points.` } : { ok: false, t: `You said ${fmt(guess)}. The count is ${fmt(G.rc)}. ${(dt / 1000).toFixed(1)}s.` };
   G.phase = 'between'; render(); pop(r.ok);
 }
+/* Surprise count checks in the middle of a hand (Practice option): answer first, then you may play */
+function rollAsk() {
+  if (!K.rmid || G.gm === 'game' || G.phase !== 'play' || Math.random() > 0.28) return;
+  G.ask = true; startClock();
+}
+function midCount(guess) {
+  if (!G || !G.ask) return;
+  const dt = stopClock(), r = gradeCount(guess, G.rc, dt);
+  G.checks.push(r); G.ask = false;
+  G.cm = r.ok ? { ok: true, t: `Count ${fmt(G.rc)} is right. ${(dt / 1000).toFixed(1)}s, ${r.pts} points.` } : { ok: false, t: `You said ${fmt(guess)}. The count is ${fmt(G.rc)}. ${(dt / 1000).toFixed(1)}s.` };
+  render(); pop(r.ok);
+}
+function submitMid() { const i = $('cnt'), v = i ? i.value.trim() : ''; if (/^-?\d+$/.test(v)) midCount(parseInt(v, 10)); }
 /* shared with the burst drill */
 function gradeCount(guess, actual, dt) {
   const ok = guess === actual, pts = ok ? countPoints(dt) : 0;
@@ -308,7 +333,9 @@ function gameDecision(h, a) {
   if (bD !== bB) { if (a === bD) heatAdd(4); else if (a === bB) coverPlay(0.005 * h.bet, 6); }  /* an index play heats; skipping it is cover */
 }
 function coverPlay(cost, cool) { G.cover.n++; G.cover.cost += cost; heatAdd(-cool); toast('Cover play: the pit relaxes a little.'); }
-function heatAdd(x) { G.heat = Math.max(0, Math.min(100, G.heat + x)); if (G.heat >= 100) G.backedOff = true; }
+const PIT_MULT = [0.6, 1, 1.6], PIT_NAME = ['Loose', 'Standard', 'Strict'];
+/* the pit's mood scales how fast heat builds (cooling is the same everywhere) */
+function heatAdd(x) { if (x > 0) x *= PIT_MULT[G.pit == null ? 1 : G.pit]; G.heat = Math.max(0, Math.min(100, G.heat + x)); if (G.heat >= 100) G.backedOff = true; }
 /* A bet far above your usual one draws heat, more so at a high count, and more for a sudden jump. */
 function heatOnBet() {
   const bet = G.bet, tc = G.tc0;

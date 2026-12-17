@@ -8,3 +8,5 @@ Blackjack basic-strategy and card-counting trainer. A static website (no build s
 - Browser tests (Playwright + Chrome): `python3 tests/smoke.py`, `tests/features.py`, `tests/rules.py`.
 - `manifest.json`, `sw.js`, `icons/` make it installable and usable offline.
 - `assets/` is where hand-drawn art and animations will go.
+- Newer tests: `tests/new.py` (pit types, table variety, warm-up, surrender/insurance and bet-sizing drills, mid-hand checks, sound, what's-new), `tests/mini*.py` (pop-up player).
+- Bump `APP_VER` and `WHATS_NEW` in `src/js/90-main.js` for each update so returning players see a note, and bump the cache name in `sw.js`.

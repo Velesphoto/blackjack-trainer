@@ -30,7 +30,33 @@ $('tHint').onchange = e => { G.hintMove = e.target.checked; if (G.hintMove) G.us
 $('end').onclick = showResults;
 
 /* test hook (read-only view of internals for the browser tests) */
-window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC };
+window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC, heatAdd };
+
+/* sound toggle */
+$('sndChk').checked = SND_ON;
+$('sndChk').onchange = e => { SND_ON = e.target.checked; store.set(KEYS.snd, SND_ON ? 1 : 0); snd('ok'); };
+
+/* what's new: shown once per update to people who have used the app before */
+const APP_VER = '2026-12-17';
+const WHATS_NEW = [
+  'Pop-up: shows heat out of 100, your bankroll while betting, and a New Shoe notice.',
+  'Warm-up drill, Surrender and insurance drill, and a Bet sizing drill with your own spread.',
+  'Practice: optional surprise count checks in the middle of a hand.',
+  'Game Mode: pick a Loose, Standard, Strict or Random pit, and a table that varies its crowd and cut card. Pace and streaks show in the results.',
+  'Strategy feedback now says what to do without surrender when surrender is the best play.',
+  'Optional sound effects (top left), off by default.',
+];
+function showNew() {
+  const seen = store.get(KEYS.ver, null);
+  if (seen === APP_VER) return;
+  store.set(KEYS.ver, APP_VER);
+  if (seen === null && !store.get(KEYS.hist, []).length && !store.get(KEYS.set, null)) return;   /* a first visit has nothing to compare against */
+  $('newB').innerHTML = '<ul class="miss">' + WHATS_NEW.map(x => `<li>${x}</li>`).join('') + '</ul>';
+  $('newM').hidden = false; $('newX').focus();
+}
+$('newX').onclick = () => ($('newM').hidden = true);
+$('newM').onclick = e => { if (e.target.id === 'newM') e.target.hidden = true; };
+setTimeout(showNew, 600);
 
 /* start: restore menu choices, show the intro decks */
 loadSettings();

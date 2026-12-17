@@ -80,7 +80,7 @@ function accHTML() {
 $('accBtn').onclick = () => { $('accB').innerHTML = accHTML(); $('accM').hidden = false; };
 $('accX').onclick = () => ($('accM').hidden = true);
 $('accM').onclick = e => { if (e.target.id === 'accM') e.target.hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
 
 /* ---------- results ---------- */
 function showResults() {
@@ -91,6 +91,8 @@ function showResults() {
   $('results').hidden = false; document.body.classList.remove('prac', 'tbl');
   if (G.kind === 'table' && G.gm === 'game') gameResults();
   else if (G.kind === 'deckrun') deckRunResults();
+  else if (G.kind === 'bet') betResults();
+  else if (G.kind === 'burst' && G.warm) warmResults();
   else if (G.kind === 'quiz' || G.kind === 'deck') quizResults();
   else practiceResults();
 }
@@ -117,6 +119,13 @@ function practiceResults() {
   if ($('revBtn')) $('revBtn').onclick = () => launchDrill('miss');
 }
 
+/* hands per hour from the real time at the table (needs a minute of play to mean anything) */
+function paceTile() {
+  const ms = Date.now() - G.t0;
+  if (ms < 60000 || G.rounds < 3) return tile('Pace', '–', 'Play a little longer for a pace reading');
+  const hph = Math.round(G.rounds / (ms / 3600000));
+  return tile('Pace', hph + ' hands/hour', 'A full table deals about 60 to 100 hands an hour; heads-up is much faster. Faster means more hands and less time to think.');
+}
 function gameResults() {
   const net = G.bank - G.start, L = G.agg, n = L.n, pct = k => (n ? Math.round(L[k] / n * 100) + '%' : '–');
   const pos = G.hist.filter(h => h.tc >= 1), neg = G.hist.filter(h => h.tc <= -1), av = (a, f) => (a.length ? a.reduce((s, x) => s + f(x), 0) / a.length : 0);
@@ -128,6 +137,8 @@ function gameResults() {
   $('results').innerHTML = `<div class="grade"><div class="g" style="font-size:3rem">${sgn(net)}</div><div><h2>${G.backedOff ? 'Backed off' : 'Session over'}</h2><div class="small">${G.rounds} hands · started ${usd(G.start)}, finished ${usd(G.bank)} · next session starts at ${usd(next)}</div></div></div>
   <div class="grid">${tile('Basic strategy accuracy', pct('B'), n + ' decisions')}${tile('Accuracy with Advanced count plays', pct('D'))}
   ${spread}${tile('Heat at the end', Math.round(G.heat) + ' of 100', `${G.cover.n} cover plays, about ${usd(G.cover.cost)} of edge given up (estimate)`)}
+  ${paceTile()}${tile('Pit', G.pitRand ? `Random: ${PIT_NAME[G.pit]}` : PIT_NAME[G.pit], G.pit === 2 ? 'Strict: heat built 60% faster than normal.' : G.pit === 0 ? 'Loose: heat built 40% slower than normal.' : 'Standard: heat built at the normal rate.')}
+  ${tile('Streaks', `${G.bw} wins · ${G.bl} losses`, 'Longest run of winning hands and of losing hands')}
   ${tl('Hands at a positive count (+1 or higher)', pos)}${tl('Hands at a negative count (−1 or lower)', neg)}</div>
   <p><button class="btn" id="again">Back to menu</button> ${mistakeCount() ? '<button class="btn ghost" id="revBtn">Drill my mistakes</button>' : ''}</p>`;
   $('again').onclick = showIntro;

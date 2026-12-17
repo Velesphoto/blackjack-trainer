@@ -4,16 +4,16 @@
    ========================================================================== */
 const RULE_KEYS = ['decks', 'h17', 'bj', 'sur', 'ins', 'das', 'resplit', 'peek', 'cutLeft', 'maxSplit'];
 const STD = { decks: 6, h17: 1, bj: 1.5, sur: 1, ins: 1, das: 1, resplit: 0, peek: 1, cutLeft: 0.3, maxSplit: 3 };
-const PC = { ...STD, ins: 0, mode: 0, sys: 'hilo', every: 3, dev: 0, tot: 0, addp: 0, maxp: 2, rand: 0, dist: 0, speed: 600, len: 20 };
-const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0 };
+const PC = { ...STD, ins: 0, mode: 0, rmid: 0, sys: 'hilo', every: 3, dev: 0, tot: 0, addp: 0, maxp: 2, rand: 0, dist: 0, speed: 600, len: 20 };
+const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0, pit: 1, vary: 1 };
 const OB = o => (o === 'G' ? GC : PC);
 let K = null; /* session config, set by launch() */
 
 /* slider stops and their labels */
-const STOPS = { decks: [2, 4, 6, 8], bj: [1.2, 1.5, 2.5], every: [0, 1, 2, 3], speed: [1000, 600, 350], len: [10, 20, 30], maxp: [1, 2, 3, 4], maxSplit: [0, 1, 2, 3], cutLeft: [0.3, 0.5, 1, 1.5] };
+const STOPS = { decks: [2, 4, 6, 8], bj: [1.2, 1.5, 2.5], every: [0, 1, 2, 3], speed: [1000, 600, 350], len: [10, 20, 30], maxp: [1, 2, 3, 4], maxSplit: [0, 1, 2, 3], cutLeft: [0.3, 0.5, 1, 1.5], pit: [0, 1, 2, 3] };
 const LAB = {
   decks: v => v + ' decks', bj: v => BJ_LABEL[v], every: v => (v ? 'Every ' + v : 'Off'), speed: v => v / 1000 + 's',
-  len: v => v + ' cards', maxp: v => v, maxSplit: v => v, cutLeft: v => v + (v === 1 ? ' deck' : ' decks') + ' left',
+  len: v => v + ' cards', maxp: v => v, maxSplit: v => v, pit: v => ['Loose', 'Standard', 'Strict', 'Random'][v], cutLeft: v => v + (v === 1 ? ' deck' : ' decks') + ' left',
 };
 const SYS_OPTS = [['hilo', 'Hi-Lo'], ['ko', 'KO'], ['hiopt2', 'Hi-Opt II'], ['omega2', 'Omega II']];
 
@@ -49,12 +49,16 @@ document.addEventListener('input', e => {
 const rulesOf = b => ({ decks: b.decks, h17: b.h17, bj: b.bj, sur: b.sur, ins: b.ins, das: b.das, resplitAces: b.resplit, maxSplit: b.maxSplit, peek: b.peek, cutLeft: b.cutLeft });
 function buildConfig(kind) {
   const g = kind === 'game', base = g ? (GC.custom ? GC : STD) : PC, extra = g ? GC : PC;
-  return {
+  const c = {
     gm: kind, rules: rulesOf(base), sys: g ? 'hilo' : PC.sys, every: g ? 0 : PC.every,
     dev: g || PC.sys !== 'hilo' ? 0 : PC.dev, tot: g ? (GC.custom ? GC.tot : 0) : PC.tot,
     players: extra.addp ? extra.maxp : 0, rand: extra.addp && extra.rand ? 1 : 0, dist: g ? 0 : PC.dist,
     burst: !g && PC.mode, speed: PC.speed, len: PC.len,
+    pit: g ? GC.pit : 1, vary: g ? GC.vary : 0, rmid: !g && PC.rmid ? 1 : 0,
   };
+  /* Game Mode table variety: a random crowd at the table, and a cut card that moves from shoe to shoe */
+  if (g && GC.vary) { if (!GC.addp) { c.players = pick([0, 1, 2, 3, 4]); } c.rand = c.players ? 1 : 0; }
+  return c;
 }
 const gameStart = () => Math.max(200, +store.get(KEYS.gmStart, 200) || 200);
 
@@ -69,4 +73,5 @@ function loadSettings() {
     for (const k of Object.keys(STOPS)) if (k in tgt && !STOPS[k].includes(tgt[k])) tgt[k] = STD[k] !== undefined ? STD[k] : PC[k];
   }
   if (!SYS_OPTS.some(x => x[0] === PC.sys)) PC.sys = 'hilo';
+  if (!STOPS.pit.includes(GC.pit)) GC.pit = 1;
 }
