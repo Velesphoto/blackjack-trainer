@@ -49,6 +49,10 @@ body.tbl .ptog{display:flex}
 @media(pointer:coarse){.ptog{display:none!important}}
 @media(max-width:480px){.wrap{padding:54px 8px 8px}.cbtn{padding:6px 10px;font-size:.85rem}}
 body:has(#intro:not([hidden])) .stog{z-index:97;left:auto;right:12px}
+.rbtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:142px;z-index:97;display:none;padding:6px 12px;font-size:.9rem;background:#120d0acc}
+body:has(#intro:not([hidden])) .rbtn{display:block}
+@media(max-width:480px){.rbtn{right:138px;padding:4px 8px}}
+#bankNote.bad{color:#b3261e;font-weight:700}
 
 /* ===== Table: felt, cards, hands, controls ===== */
 .bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px 4px 4px}
@@ -236,6 +240,7 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
 <body>
 <button class="btn ghost cbtn" id="chartBtn">Strategy chart</button>
 <label class="stog" id="sndTog" title="Sound effects"><span class="small">Sound</span><span class="sw"><input type="checkbox" id="sndChk"><i></i></span></label>
+<button class="btn ghost rbtn" id="resetBtn">Reset</button>
 <label class="ptog" id="popTog"><span class="small">Pop-up</span><span class="sw"><input type="checkbox" id="popChk"><i></i></span></label>
 
 <!-- Intro decks and the Practice / Game menus -->
@@ -301,6 +306,20 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
   <div id="progB"></div>
 </div></div>
 
+<div class="modal" id="resetM" hidden role="dialog" aria-modal="true" aria-label="Reset all data"><div class="mbox">
+  <div class="mhead"><h2>Reset all your data?</h2></div>
+  <div class="small">This clears everything the Shoe Room has saved in this browser:</div>
+  <ul class="miss" style="margin:8px 0">
+    <li>Session history, trend charts and your personal best</li>
+    <li>Your Game Mode bankroll limit, back to $200, and the bankroll you chose</li>
+    <li>The mistake review list</li>
+    <li>Your daily goal, today's count and your streak</li>
+    <li>Full-deck run best, and your bet-sizing spread</li>
+    <li>Saved menu settings (rules, counting system, pit, sound and the rest)</li>
+  </ul>
+  <div class="small"><b>This cannot be undone.</b> If you want to keep anything, copy a backup first from Progress, goal and backup in Practice Mode.</div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn ghost" id="resetNo">Cancel</button><button class="btn" id="resetYes" style="background:#8f2a2a;color:#fff">Yes, reset everything</button></div>
+</div></div>
 <div class="modal" id="newM" hidden role="dialog" aria-modal="true" aria-label="What is new"><div class="mbox">
   <div class="mhead"><h2>What is new</h2><button class="btn ghost sm" id="newX">Got it</button></div>
   <div id="newB"></div>
@@ -787,7 +806,7 @@ function snd(kind) {
 const RULE_KEYS = ['decks', 'h17', 'bj', 'sur', 'ins', 'das', 'resplit', 'peek', 'cutLeft', 'maxSplit'];
 const STD = { decks: 6, h17: 1, bj: 1.5, sur: 1, ins: 1, das: 1, resplit: 0, peek: 1, cutLeft: 0.3, maxSplit: 3 };
 const PC = { ...STD, ins: 0, mode: 0, rmid: 0, sys: 'hilo', every: 3, dev: 0, tot: 0, addp: 0, maxp: 2, rand: 0, dist: 0, speed: 600, len: 20 };
-const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0, pit: 1, vary: 1 };
+const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0, pit: 1, vary: 1, bank: 0 };
 const OB = o => (o === 'G' ? GC : PC);
 let K = null; /* session config, set by launch() */
 
@@ -836,13 +855,19 @@ function buildConfig(kind) {
     dev: g || PC.sys !== 'hilo' ? 0 : PC.dev, tot: g ? (GC.custom ? GC.tot : 0) : PC.tot,
     players: extra.addp ? extra.maxp : 0, rand: extra.addp && extra.rand ? 1 : 0, dist: g ? 0 : PC.dist,
     burst: !g && PC.mode, speed: PC.speed, len: PC.len,
-    pit: g ? GC.pit : 1, vary: g ? GC.vary : 0, rmid: !g && PC.rmid ? 1 : 0,
+    bank: g ? clampBank(GC.bank) : 0, pit: g ? GC.pit : 1, vary: g ? GC.vary : 0, rmid: !g && PC.rmid ? 1 : 0,
   };
   /* Game Mode table variety: a random crowd at the table, and a cut card that moves from shoe to shoe */
   if (g && GC.vary) { if (!GC.addp) { c.players = pick([0, 1, 2, 3, 4]); } c.rand = c.players ? 1 : 0; }
   return c;
 }
-const gameStart = () => Math.max(200, +store.get(KEYS.gmStart, 200) || 200);
+const gameStart = () => Math.max(200, +store.get(KEYS.gmStart, 200) || 200);   /* the unlocked maximum */
+const MIN_BANK = 20;
+/* the bankroll a session starts with: what the player typed, kept between MIN_BANK and the unlocked maximum */
+function clampBank(v) {
+  const mx = gameStart(), n = Math.round((parseInt(v, 10) || 0) / 5) * 5;
+  return n ? Math.max(MIN_BANK, Math.min(mx, n)) : mx;
+}
 
 /* remember menu choices between visits */
 function saveSettings() { store.set(KEYS.set, { P: PC, G: GC }); }
@@ -907,8 +932,9 @@ function gameMenu() {
   <div class='seg' id='segStd'><button data-v='0' ${GC.custom ? '' : "aria-pressed='true'"}>Standard Rules</button><button data-v='1' ${GC.custom ? "aria-pressed='true'" : ''}>Custom Rules</button></div>
   <p class='small'>6 decks · dealer hits soft 17 · blackjack pays 3 to 2 · insurance and late surrender offered · split up to 3 times (aces once)</p></div>
 <div class='mcard' data-i='J♦' style='--rot:-1deg;--i:2;grid-column:2;grid-row:2'><h3>Bankroll</h3>
-  <p>Start with <b>${usd(gameStart())}</b></p>
-  <p class='small'>Reach $300 and your next session starts there, then every $100 after. It is saved the moment you reach it. View accuracy scores each play against basic strategy and the Advanced deviations.</p>
+  <label class='row2'><span>Start with $</span><input id='bankIn' type='text' inputmode='numeric' autocomplete='off' value='${clampBank(GC.bank)}' style='width:90px;text-align:right'></label>
+  <p class='small' id='bankNote'>Unlocked up to <b>${usd(gameStart())}</b>. Type any amount from ${usd(MIN_BANK)} to that.</p>
+  <p class='small'>Reach $300 and your limit rises to it, then every $100 after. It is saved the moment you reach it. View accuracy scores each play against basic strategy and the Advanced deviations.</p>
   ${sw('G', 'addp', 'Additional players')}<div class='ap' ${GC.addp ? '' : 'hidden'}>${sl('G', 'maxp', 'Max players')}${sw('G', 'rand', 'Randomized throughout')}</div></div>
 <div class='mcard' data-i='A♣' style='--rot:1.5deg;--i:3;grid-column:2;grid-row:3'><h3>Watch the heat</h3>
   <p class='small'>Heat runs from 0 to 100 (the bar on the table, or a number in the pop-up). Big bets, especially at a high count or after a sudden jump, add heat, and so do index plays and insurance at a high count. Flat bets and each quiet hand cool it. Cover plays cool it more, at a small cost in edge. At 100 you are backed off.</p>
@@ -941,6 +967,9 @@ function openMenu(kind) {
   m.hidden = false; m.innerHTML = kind === 'game' ? gameMenu() : practiceMenu();
   $('goBtn').onclick = () => launch(kind);
   if (kind === 'game') {
+    const bi = $('bankIn'), note = $('bankNote'), mx = gameStart();
+    bi.oninput = () => { bi.value = bi.value.replace(/\D/g, '').slice(0, 7); GC.bank = parseInt(bi.value, 10) || 0; note.classList.toggle('bad', GC.bank > mx); };
+    bi.onblur = () => { bi.value = clampBank(GC.bank); GC.bank = +bi.value; note.classList.remove('bad'); };
     $('segStd').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       GC.custom = +b.dataset.v;
@@ -1052,7 +1081,7 @@ function slip(b, h) {
 
 /* ---------- starting ---------- */
 function startSession() {
-  const g = K.gm === 'game', st = g ? gameStart() : 0;
+  const g = K.gm === 'game', st = g ? K.bank : 0;
   G = {
     kind: 'table', gm: K.gm, rounds: 0, strat: { ok: 0, n: 0, miss: [] }, checks: [], showCount: false, hintMove: false, usedHint: false, usedCount: false,
     bank: g ? st : 1e9, start: st, peak: st, bet: g ? 25 : 10, lastBet: 25, hands: [], others: [], dealer: [], hist: [], log: [], agg: { n: 0, B: 0, D: 0 },
@@ -1265,7 +1294,7 @@ function settle() {
 /* Game Mode: the next session's bankroll is saved the moment a milestone ($300, then every $100) is reached */
 function saveMilestone() {
   const m = Math.floor(G.peak / 100) * 100;
-  if (m >= 300 && m > gameStart()) { store.set(KEYS.gmStart, m); toast(`Milestone: your next session starts at ${usd(m)}.`); }
+  if (m >= 300 && m > gameStart()) { store.set(KEYS.gmStart, m); toast(`Milestone: your bankroll limit is now ${usd(m)}.`); }
 }
 
 function endRound() {
@@ -1705,7 +1734,7 @@ function accHTML() {
 $('accBtn').onclick = () => { $('accB').innerHTML = accHTML(); $('accM').hidden = false; };
 $('accX').onclick = () => ($('accM').hidden = true);
 $('accM').onclick = e => { if (e.target.id === 'accM') e.target.hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('resetM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
 
 /* ---------- results ---------- */
 function showResults() {
@@ -1759,7 +1788,7 @@ function gameResults() {
   if (!G.saved) { G.saved = true; saveHist({ m: 'game', s: n ? Math.round(L.B / n * 100) : 0, b: Math.round(G.bank), net: Math.round(net) }); }
   const spread = sp ? tile('Edge left on the table', usd(sp.left), `Estimated. Your bets earned about ${sgn(sp.actual)}; a 1 to 8 spread from your ${usd(sp.unit)} base bet would earn about ${sgn(sp.ideal)}.`)
     + tile('Bet spread', sp.nHigh && sp.nLow ? (sp.avgHigh / sp.avgLow).toFixed(1) + ' to 1' : '–', `Avg ${sp.nHigh ? usd(sp.avgHigh) : '–'} at +2 or higher (${sp.nHigh} hands) vs ${sp.nLow ? usd(sp.avgLow) : '–'} at 0 or lower (${sp.nLow} hands)`) : '';
-  $('results').innerHTML = `<div class="grade"><div class="g" style="font-size:3rem">${sgn(net)}</div><div><h2>${G.backedOff ? 'Backed off' : 'Session over'}</h2><div class="small">${G.rounds} hands · started ${usd(G.start)}, finished ${usd(G.bank)} · next session starts at ${usd(next)}</div></div></div>
+  $('results').innerHTML = `<div class="grade"><div class="g" style="font-size:3rem">${sgn(net)}</div><div><h2>${G.backedOff ? 'Backed off' : 'Session over'}</h2><div class="small">${G.rounds} hands · started ${usd(G.start)}, finished ${usd(G.bank)} · your limit is ${usd(next)}</div></div></div>
   <div class="grid">${tile('Basic strategy accuracy', pct('B'), n + ' decisions')}${tile('Accuracy with Advanced count plays', pct('D'))}
   ${spread}${tile('Heat at the end', Math.round(G.heat) + ' of 100', `${G.cover.n} cover plays, about ${usd(G.cover.cost)} of edge given up (estimate)`)}
   ${paceTile()}${tile('Pit', G.pitRand ? `Random: ${PIT_NAME[G.pit]}` : PIT_NAME[G.pit], G.pit === 2 ? 'Strict: heat built 60% faster than normal.' : G.pit === 0 ? 'Loose: heat built 40% slower than normal.' : 'Standard: heat built at the normal rate.')}
@@ -2210,15 +2239,25 @@ window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC,
 $('sndChk').checked = SND_ON;
 $('sndChk').onchange = e => { SND_ON = e.target.checked; store.set(KEYS.snd, SND_ON ? 1 : 0); snd('ok'); };
 
+/* reset: clears every saved value (all keys start with "bj-"), then reloads */
+$('resetBtn').onclick = () => { $('resetM').hidden = false; $('resetNo').focus(); };
+$('resetNo').onclick = () => ($('resetM').hidden = true);
+$('resetM').onclick = e => { if (e.target.id === 'resetM') e.target.hidden = true; };
+$('resetYes').onclick = () => {
+  try { Object.keys(localStorage).filter(k => k.startsWith('bj-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  location.reload();
+};
+
 /* what's new: shown once per update to people who have used the app before */
-const APP_VER = '2026-12-17';
+const APP_VER = '2026-12-17b';
 const WHATS_NEW = [
   'Pop-up: shows heat out of 100, your bankroll while betting, and a New Shoe notice.',
   'Warm-up drill, Surrender and insurance drill, and a Bet sizing drill with your own spread.',
   'Practice: optional surprise count checks in the middle of a hand.',
   'Game Mode: pick a Loose, Standard, Strict or Random pit, and a table that varies its crowd and cut card. Pace and streaks show in the results.',
   'Strategy feedback now says what to do without surrender when surrender is the best play.',
-  'Optional sound effects (top left), off by default.',
+  'Optional sound effects, off by default.',
+  'Game Mode: type your own starting bankroll, up to your unlocked limit. New Reset button (top right of the menus) clears your saved data.',
 ];
 function showNew() {
   const seen = store.get(KEYS.ver, null);

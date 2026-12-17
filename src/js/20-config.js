@@ -5,7 +5,7 @@
 const RULE_KEYS = ['decks', 'h17', 'bj', 'sur', 'ins', 'das', 'resplit', 'peek', 'cutLeft', 'maxSplit'];
 const STD = { decks: 6, h17: 1, bj: 1.5, sur: 1, ins: 1, das: 1, resplit: 0, peek: 1, cutLeft: 0.3, maxSplit: 3 };
 const PC = { ...STD, ins: 0, mode: 0, rmid: 0, sys: 'hilo', every: 3, dev: 0, tot: 0, addp: 0, maxp: 2, rand: 0, dist: 0, speed: 600, len: 20 };
-const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0, pit: 1, vary: 1 };
+const GC = { ...STD, custom: 0, tot: 0, addp: 0, maxp: 2, rand: 0, pit: 1, vary: 1, bank: 0 };
 const OB = o => (o === 'G' ? GC : PC);
 let K = null; /* session config, set by launch() */
 
@@ -54,13 +54,19 @@ function buildConfig(kind) {
     dev: g || PC.sys !== 'hilo' ? 0 : PC.dev, tot: g ? (GC.custom ? GC.tot : 0) : PC.tot,
     players: extra.addp ? extra.maxp : 0, rand: extra.addp && extra.rand ? 1 : 0, dist: g ? 0 : PC.dist,
     burst: !g && PC.mode, speed: PC.speed, len: PC.len,
-    pit: g ? GC.pit : 1, vary: g ? GC.vary : 0, rmid: !g && PC.rmid ? 1 : 0,
+    bank: g ? clampBank(GC.bank) : 0, pit: g ? GC.pit : 1, vary: g ? GC.vary : 0, rmid: !g && PC.rmid ? 1 : 0,
   };
   /* Game Mode table variety: a random crowd at the table, and a cut card that moves from shoe to shoe */
   if (g && GC.vary) { if (!GC.addp) { c.players = pick([0, 1, 2, 3, 4]); } c.rand = c.players ? 1 : 0; }
   return c;
 }
-const gameStart = () => Math.max(200, +store.get(KEYS.gmStart, 200) || 200);
+const gameStart = () => Math.max(200, +store.get(KEYS.gmStart, 200) || 200);   /* the unlocked maximum */
+const MIN_BANK = 20;
+/* the bankroll a session starts with: what the player typed, kept between MIN_BANK and the unlocked maximum */
+function clampBank(v) {
+  const mx = gameStart(), n = Math.round((parseInt(v, 10) || 0) / 5) * 5;
+  return n ? Math.max(MIN_BANK, Math.min(mx, n)) : mx;
+}
 
 /* remember menu choices between visits */
 function saveSettings() { store.set(KEYS.set, { P: PC, G: GC }); }

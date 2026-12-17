@@ -47,8 +47,9 @@ function gameMenu() {
   <div class='seg' id='segStd'><button data-v='0' ${GC.custom ? '' : "aria-pressed='true'"}>Standard Rules</button><button data-v='1' ${GC.custom ? "aria-pressed='true'" : ''}>Custom Rules</button></div>
   <p class='small'>6 decks · dealer hits soft 17 · blackjack pays 3 to 2 · insurance and late surrender offered · split up to 3 times (aces once)</p></div>
 <div class='mcard' data-i='J♦' style='--rot:-1deg;--i:2;grid-column:2;grid-row:2'><h3>Bankroll</h3>
-  <p>Start with <b>${usd(gameStart())}</b></p>
-  <p class='small'>Reach $300 and your next session starts there, then every $100 after. It is saved the moment you reach it. View accuracy scores each play against basic strategy and the Advanced deviations.</p>
+  <label class='row2'><span>Start with $</span><input id='bankIn' type='text' inputmode='numeric' autocomplete='off' value='${clampBank(GC.bank)}' style='width:90px;text-align:right'></label>
+  <p class='small' id='bankNote'>Unlocked up to <b>${usd(gameStart())}</b>. Type any amount from ${usd(MIN_BANK)} to that.</p>
+  <p class='small'>Reach $300 and your limit rises to it, then every $100 after. It is saved the moment you reach it. View accuracy scores each play against basic strategy and the Advanced deviations.</p>
   ${sw('G', 'addp', 'Additional players')}<div class='ap' ${GC.addp ? '' : 'hidden'}>${sl('G', 'maxp', 'Max players')}${sw('G', 'rand', 'Randomized throughout')}</div></div>
 <div class='mcard' data-i='A♣' style='--rot:1.5deg;--i:3;grid-column:2;grid-row:3'><h3>Watch the heat</h3>
   <p class='small'>Heat runs from 0 to 100 (the bar on the table, or a number in the pop-up). Big bets, especially at a high count or after a sudden jump, add heat, and so do index plays and insurance at a high count. Flat bets and each quiet hand cool it. Cover plays cool it more, at a small cost in edge. At 100 you are backed off.</p>
@@ -81,6 +82,9 @@ function openMenu(kind) {
   m.hidden = false; m.innerHTML = kind === 'game' ? gameMenu() : practiceMenu();
   $('goBtn').onclick = () => launch(kind);
   if (kind === 'game') {
+    const bi = $('bankIn'), note = $('bankNote'), mx = gameStart();
+    bi.oninput = () => { bi.value = bi.value.replace(/\D/g, '').slice(0, 7); GC.bank = parseInt(bi.value, 10) || 0; note.classList.toggle('bad', GC.bank > mx); };
+    bi.onblur = () => { bi.value = clampBank(GC.bank); GC.bank = +bi.value; note.classList.remove('bad'); };
     $('segStd').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       GC.custom = +b.dataset.v;

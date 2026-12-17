@@ -34,3 +34,7 @@ body.tbl .ptog{display:flex}
 @media(pointer:coarse){.ptog{display:none!important}}
 @media(max-width:480px){.wrap{padding:54px 8px 8px}.cbtn{padding:6px 10px;font-size:.85rem}}
 body:has(#intro:not([hidden])) .stog{z-index:97;left:auto;right:12px}
+.rbtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:142px;z-index:97;display:none;padding:6px 12px;font-size:.9rem;background:#120d0acc}
+body:has(#intro:not([hidden])) .rbtn{display:block}
+@media(max-width:480px){.rbtn{right:138px;padding:4px 8px}}
+#bankNote.bad{color:#b3261e;font-weight:700}

@@ -65,7 +65,7 @@ function slip(b, h) {
 
 /* ---------- starting ---------- */
 function startSession() {
-  const g = K.gm === 'game', st = g ? gameStart() : 0;
+  const g = K.gm === 'game', st = g ? K.bank : 0;
   G = {
     kind: 'table', gm: K.gm, rounds: 0, strat: { ok: 0, n: 0, miss: [] }, checks: [], showCount: false, hintMove: false, usedHint: false, usedCount: false,
     bank: g ? st : 1e9, start: st, peak: st, bet: g ? 25 : 10, lastBet: 25, hands: [], others: [], dealer: [], hist: [], log: [], agg: { n: 0, B: 0, D: 0 },
@@ -278,7 +278,7 @@ function settle() {
 /* Game Mode: the next session's bankroll is saved the moment a milestone ($300, then every $100) is reached */
 function saveMilestone() {
   const m = Math.floor(G.peak / 100) * 100;
-  if (m >= 300 && m > gameStart()) { store.set(KEYS.gmStart, m); toast(`Milestone: your next session starts at ${usd(m)}.`); }
+  if (m >= 300 && m > gameStart()) { store.set(KEYS.gmStart, m); toast(`Milestone: your bankroll limit is now ${usd(m)}.`); }
 }
 
 function endRound() {

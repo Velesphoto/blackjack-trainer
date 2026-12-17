@@ -1,5 +1,5 @@
 /* Service worker: caches the app so it opens offline. Bump CACHE when index.html changes. */
-const CACHE = 'shoe-room-v3';
+const CACHE = 'shoe-room-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

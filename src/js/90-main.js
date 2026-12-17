@@ -36,15 +36,25 @@ window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC,
 $('sndChk').checked = SND_ON;
 $('sndChk').onchange = e => { SND_ON = e.target.checked; store.set(KEYS.snd, SND_ON ? 1 : 0); snd('ok'); };
 
+/* reset: clears every saved value (all keys start with "bj-"), then reloads */
+$('resetBtn').onclick = () => { $('resetM').hidden = false; $('resetNo').focus(); };
+$('resetNo').onclick = () => ($('resetM').hidden = true);
+$('resetM').onclick = e => { if (e.target.id === 'resetM') e.target.hidden = true; };
+$('resetYes').onclick = () => {
+  try { Object.keys(localStorage).filter(k => k.startsWith('bj-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  location.reload();
+};
+
 /* what's new: shown once per update to people who have used the app before */
-const APP_VER = '2026-12-17';
+const APP_VER = '2026-12-17b';
 const WHATS_NEW = [
   'Pop-up: shows heat out of 100, your bankroll while betting, and a New Shoe notice.',
   'Warm-up drill, Surrender and insurance drill, and a Bet sizing drill with your own spread.',
   'Practice: optional surprise count checks in the middle of a hand.',
   'Game Mode: pick a Loose, Standard, Strict or Random pit, and a table that varies its crowd and cut card. Pace and streaks show in the results.',
   'Strategy feedback now says what to do without surrender when surrender is the best play.',
-  'Optional sound effects (top left), off by default.',
+  'Optional sound effects, off by default.',
+  'Game Mode: type your own starting bankroll, up to your unlocked limit. New Reset button (top right of the menus) clears your saved data.',
 ];
 function showNew() {
   const seen = store.get(KEYS.ver, null);

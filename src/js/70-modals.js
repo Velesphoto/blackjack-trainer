@@ -80,7 +80,7 @@ function accHTML() {
 $('accBtn').onclick = () => { $('accB').innerHTML = accHTML(); $('accM').hidden = false; };
 $('accX').onclick = () => ($('accM').hidden = true);
 $('accM').onclick = e => { if (e.target.id === 'accM') e.target.hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('resetM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
 
 /* ---------- results ---------- */
 function showResults() {
@@ -134,7 +134,7 @@ function gameResults() {
   if (!G.saved) { G.saved = true; saveHist({ m: 'game', s: n ? Math.round(L.B / n * 100) : 0, b: Math.round(G.bank), net: Math.round(net) }); }
   const spread = sp ? tile('Edge left on the table', usd(sp.left), `Estimated. Your bets earned about ${sgn(sp.actual)}; a 1 to 8 spread from your ${usd(sp.unit)} base bet would earn about ${sgn(sp.ideal)}.`)
     + tile('Bet spread', sp.nHigh && sp.nLow ? (sp.avgHigh / sp.avgLow).toFixed(1) + ' to 1' : '–', `Avg ${sp.nHigh ? usd(sp.avgHigh) : '–'} at +2 or higher (${sp.nHigh} hands) vs ${sp.nLow ? usd(sp.avgLow) : '–'} at 0 or lower (${sp.nLow} hands)`) : '';
-  $('results').innerHTML = `<div class="grade"><div class="g" style="font-size:3rem">${sgn(net)}</div><div><h2>${G.backedOff ? 'Backed off' : 'Session over'}</h2><div class="small">${G.rounds} hands · started ${usd(G.start)}, finished ${usd(G.bank)} · next session starts at ${usd(next)}</div></div></div>
+  $('results').innerHTML = `<div class="grade"><div class="g" style="font-size:3rem">${sgn(net)}</div><div><h2>${G.backedOff ? 'Backed off' : 'Session over'}</h2><div class="small">${G.rounds} hands · started ${usd(G.start)}, finished ${usd(G.bank)} · your limit is ${usd(next)}</div></div></div>
   <div class="grid">${tile('Basic strategy accuracy', pct('B'), n + ' decisions')}${tile('Accuracy with Advanced count plays', pct('D'))}
   ${spread}${tile('Heat at the end', Math.round(G.heat) + ' of 100', `${G.cover.n} cover plays, about ${usd(G.cover.cost)} of edge given up (estimate)`)}
   ${paceTile()}${tile('Pit', G.pitRand ? `Random: ${PIT_NAME[G.pit]}` : PIT_NAME[G.pit], G.pit === 2 ? 'Strict: heat built 60% faster than normal.' : G.pit === 0 ? 'Loose: heat built 40% slower than normal.' : 'Standard: heat built at the normal rate.')}
