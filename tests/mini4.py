@@ -7,11 +7,14 @@ with sync_playwright() as p:
     to_menu(pg, 'game'); go(pg)
     pg.evaluate("()=>document.getElementById('popChk').click()"); pg.wait_for_timeout(400)
     print('bet phase bank:', T('.mbk'), '| hint:', T('.mh'))
+    assert 'heat' in T('.mh') and 'decks' in T('.mh')
     pg.keyboard.press('Enter'); pg.wait_for_timeout(2500)
     print('during hand bank:', T('.mbk'), '| hint:', T('.mh'))
     pg.evaluate("()=>{__bj.G.heat=42}")
     pg.keyboard.press('s'); pg.wait_for_timeout(300)
     print('heat hint:', T('.mh'))
+    h2=T('.mh') or ''
+    assert 'heat' not in h2 and 'decks' in h2, h2
     # force new shoe at next round
     for i in range(25):
         ph = pg.evaluate("()=>__bj.G.phase")

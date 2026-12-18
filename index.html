@@ -1592,10 +1592,11 @@ function renderMini() {
   const mk = MK && Date.now() - MK.t < 1600 ? `<span class="mk ${MK.ok ? 'y' : 'n'}">${MK.ok ? '\u2713' : '\u2717'}</span>` : '';
   const entry = p === 'check' ? `<span class="mbx">${MB || '_'}</span>` : p === 'bet' && game ? `<span class="mbx">$${MBET || G.lastBet}</span>` : '';
   if (Date.now() - MSHOE < 2000) { MINI.innerHTML = '<div class="mshoe">NEW SHOE</div>'; return; }
-  const heat = game ? `<span class="mht">heat ${Math.round(G.heat)}/100</span>` : '';
+  const heat = game && p === 'bet' ? `<span class="mht">heat ${Math.round(G.heat)}/100</span>` : '';
+  const decks = `<span class="mht">${(Core.cardsLeft(G.shoe) / 52).toFixed(1)} decks</span>`;
   const bank = game && p === 'bet' ? `<span class="mbk">${usd(G.bank)}</span>` : '';
   MINI.innerHTML = `<div class="mrow">${dl ? `<span class="mg">${dl}</span>` : ''}${G.others.map(grp).join('')}</div>
-    <div class="mrow"><div class="mme">${G.hands.length ? G.hands.map(grp).join('') : '<span class="mg"><span class="mc e"></span></span>'}<div class="mh">${miniHint()}${heat}</div></div>${entry}${bank}${mk}</div>`;
+    <div class="mrow"><div class="mme">${G.hands.length ? G.hands.map(grp).join('') : '<span class="mg"><span class="mc e"></span></span>'}<div class="mh">${miniHint()}${decks}${heat}</div></div>${entry}${bank}${mk}</div>`;
 }
 function miniMark(ok) { MK = { ok, t: Date.now() }; renderMini(); later(renderMini, 1700); }
 
