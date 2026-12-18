@@ -272,7 +272,8 @@ function settle() {
     G.hist.push({ tc: G.tc0, bet: G.bet, prof });
     if (prof > 0) { G.ws++; G.ls = 0; G.bw = Math.max(G.bw, G.ws); } else if (prof < 0) { G.ls++; G.ws = 0; G.bl = Math.max(G.bl, G.ls); }
     G.peak = Math.max(G.peak, G.bank); saveMilestone(); moneyPop(prof);
-    if (G.bank - G.start >= 5 * G.start) G.backedOff = true;   /* a big winner gets noticed too */
+    /* a big winner gets noticed too: profit of 5 times the starting bankroll (counted from at least $200, so a small typed-in start is not backed off after a modest win) */
+    if (G.bank - G.start >= 5 * Math.max(G.start, 200)) { G.backedOff = true; G.backWhy = 'win'; }
   } else G.result = text;
 }
 /* Game Mode: the next session's bankroll is saved the moment a milestone ($300, then every $100) is reached */
@@ -335,7 +336,7 @@ function gameDecision(h, a) {
 function coverPlay(cost, cool) { G.cover.n++; G.cover.cost += cost; heatAdd(-cool); toast('Cover play: the pit relaxes a little.'); }
 const PIT_MULT = [0.6, 1, 1.6], PIT_NAME = ['Loose', 'Standard', 'Strict'];
 /* the pit's mood scales how fast heat builds (cooling is the same everywhere) */
-function heatAdd(x) { if (x > 0) x *= PIT_MULT[G.pit == null ? 1 : G.pit]; G.heat = Math.max(0, Math.min(100, G.heat + x)); if (G.heat >= 100) G.backedOff = true; }
+function heatAdd(x) { if (x > 0) x *= PIT_MULT[G.pit == null ? 1 : G.pit]; G.heat = Math.max(0, Math.min(100, G.heat + x)); if (G.heat >= 100) { G.backedOff = true; G.backWhy = 'heat'; } }
 /* A bet far above your usual one draws heat, more so at a high count, and more for a sudden jump. */
 function heatOnBet() {
   const bet = G.bet, tc = G.tc0;
@@ -348,6 +349,6 @@ function heatOnBet() {
 }
 function heatOutScreen(g) {
   if (G !== g) return;
-  const d = el('<div class="heat">too much heat, you’ve been backed off!</div>');
+  const d = el(`<div class="heat">${g.backWhy === 'win' ? 'you’ve won too much, you’ve been backed off!' : 'too much heat, you’ve been backed off!'}</div>`);
   document.body.append(d); later(() => { d.remove(); if (G === g) showResults(); }, 3200);
 }
