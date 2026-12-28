@@ -17,10 +17,12 @@ function practiceMenu() {
   ${sw('P', 'tot', 'Show hand totals')}${sw('P', 'dist', 'Distractions (chatter, uneven dealing speed)')}</div>
 <div class='mcard' data-i='7♦' style='--rot:2deg;--i:2;grid-column:1'><h3>Table</h3>${sw('P', 'addp', 'Additional players')}
   <div class='ap' ${PC.addp ? '' : 'hidden'}>${sl('P', 'maxp', 'Max players')}${sw('P', 'rand', 'Randomized throughout')}</div></div>
-<div class='mcard' data-i='J♥' style='--rot:-1.5deg;--i:3;grid-column:2'><h3>Drills</h3>
-  <p class='small'>Quick questions that skip the table. They use the rules in Da Rules.</p>
-  <div style='display:flex;flex-wrap:wrap;gap:8px'>
-   <button class='btn sm' data-drill='warm'>2-minute warm-up</button>
+<div class='mcard' data-i='J♥' style='--rot:-1.5deg;--i:3;grid-column:2'><h3>Mode</h3>
+  <p class='small'>Pick one, then press Deal me in. Drills use the rules in Da Rules.</p>
+  <div style='display:flex;flex-wrap:wrap;gap:8px' id='modePick'>
+   <button class='btn ghost sm' data-drill='table'>Table session</button>
+   <button class='btn ghost sm' data-drill='focus'>Table: pairs and soft totals</button>
+   <button class='btn ghost sm' data-drill='warm'>2-minute warm-up</button>
    <button class='btn ghost sm' data-drill='basic'>Basic flashcards</button>
    <button class='btn ghost sm' data-drill='index'>Index flashcards</button>
    <button class='btn ghost sm' data-drill='miss' ${n ? '' : 'disabled'}>Mistake review (${n})</button>
@@ -29,13 +31,13 @@ function practiceMenu() {
    <button class='btn ghost sm' data-drill='run'>Full-deck run</button>
    <button class='btn ghost sm' data-drill='si'>Surrender and insurance</button>
    <button class='btn ghost sm' data-drill='bet'>Bet sizing</button></div>
-  <p class='small'>The warm-up is 10 flashcards and one short count burst. Bet sizing uses your own spread and a true count minus 1 ramp.</p>
+  <p class='small'>Pairs and soft totals deals you only pairs and soft hands, so you get far more practice on the plays that trip people up. The count still works, but it drifts because those hands are dealt on purpose. The warm-up is 10 flashcards and one short count burst. Bet sizing uses your own spread and a true count minus 1 ramp.</p>
   <p class='small'>Index flashcards use the Count deviations setting (Illustrious 18 when it is Off).</p></div>
 <div class='mcard' data-i='5♣' style='--rot:1deg;--i:4;grid-column:1'><h3>Daily goal</h3>
   <p><b>${done}</b> of <b>${goal}</b> right counts under 3 seconds today${st ? ` · ${st}-day streak` : ''}</p>
   <div class='goalbar'><i style='width:${Math.min(100, done / goal * 100)}%'></i></div>
   <button class='btn ghost sm' id='progBtn'>Progress, goal and backup</button></div>
-<div class='mcard' data-i='Q♥' style='--rot:-1.5deg;--i:5;grid-column:2'><h3>Ready?</h3><button class='btn' id='goBtn'>Deal me in</button></div>`;
+<div class='mcard' data-i='Q♥' style='--rot:-1.5deg;--i:5;grid-column:2'><h3>Ready?</h3><p class='small' id='pickNote'></p><button class='btn' id='goBtn'>Deal me in</button></div>`;
 }
 
 function gameMenu() {
@@ -80,7 +82,7 @@ function openMenu(kind) {
   $('dk2').hidden = false; $('dkt1').textContent = 'Game Mode';
   $('dk1').classList.toggle('sel', kind === 'game'); $('dk2').classList.toggle('sel', kind === 'practice');
   m.hidden = false; m.innerHTML = kind === 'game' ? gameMenu() : practiceMenu();
-  $('goBtn').onclick = () => launch(kind);
+  $('goBtn').onclick = () => (kind === 'practice' ? startPicked() : launch(kind));
   if (kind === 'game') {
     const bi = $('bankIn'), note = $('bankNote'), mx = gameStart();
     bi.oninput = () => { bi.value = bi.value.replace(/\D/g, '').slice(0, 7); GC.bank = parseInt(bi.value, 10) || 0; note.classList.toggle('bad', GC.bank > mx); };
@@ -92,7 +94,11 @@ function openMenu(kind) {
       const c = m.querySelector('.late'); c.classList.remove('in'); void c.offsetWidth; if (GC.custom) c.classList.add('in');
     };
   } else {
-    m.querySelectorAll('[data-drill]').forEach(b => (b.onclick = () => launchDrill(b.dataset.drill)));
+    if (PICK === 'miss' && !mistakeCount()) PICK = 'table';
+    const note = $('pickNote'), btns = [...m.querySelectorAll('[data-drill]')];
+    const paint = () => { btns.forEach(b => b.setAttribute('aria-pressed', b.dataset.drill === PICK)); note.textContent = 'Selected: ' + PICK_NAME[PICK] + '. Nothing starts until you press Deal me in.'; };
+    btns.forEach(b => (b.onclick = () => { PICK = b.dataset.drill; paint(); }));
+    paint();
     $('progBtn').onclick = openProgress;
   }
   fillBook(kind);
@@ -119,8 +125,16 @@ function showIntro() {
 }
 
 /* Start whatever the menu is set up for */
-function launch(kind) {
-  K = buildConfig(kind); saveSettings();
+/* Practice menu: choosing a mode only selects it; Deal me in starts it */
+let PICK = 'table';
+const PICK_NAME = { table: 'Table session', focus: 'Table: pairs and soft totals', warm: '2-minute warm-up', basic: 'Basic flashcards', index: 'Index flashcards', miss: 'Mistake review', deck: 'Deck estimation', pairs: 'Pair counting', run: 'Full-deck run', si: 'Surrender and insurance', bet: 'Bet sizing' };
+function startPicked() {
+  if (PICK === 'table') launch('practice');
+  else if (PICK === 'focus') launch('practice', { focus: 1 });
+  else launchDrill(PICK);
+}
+function launch(kind, o) {
+  K = buildConfig(kind); K.focus = o && o.focus ? 1 : 0; saveSettings();
   K.burst ? startBurst() : startSession();
 }
 function launchDrill(kind) {

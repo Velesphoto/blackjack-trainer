@@ -14,4 +14,7 @@ def to_menu(pg, kind='practice'):
     pg.wait_for_timeout(2400); pg.click('#dk1'); pg.wait_for_timeout(2200)
     pg.click('#dk2' if kind == 'practice' else '#dk1'); pg.wait_for_timeout(1600)
 def go(pg):
+    # the practice menu remembers its last pick; make sure a table session is selected
+    if pg.query_selector('[data-drill=table]') and not pg.query_selector('#goB'):
+        pg.evaluate("()=>{const b=document.querySelector('[data-drill=table]'); if(b) b.click()}")
     pg.click('#goBtn'); pg.wait_for_timeout(700)

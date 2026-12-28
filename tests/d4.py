@@ -3,7 +3,7 @@ from h import *
 with sync_playwright() as p:
     b, pg, errs = open_page(p)
     to_menu(pg, 'practice')
-    pg.click("[data-drill=run]"); pg.wait_for_timeout(300); pg.click('#runGo')
+    pg.click("[data-drill=run]"); pg.click("#goBtn"); pg.wait_for_timeout(300); pg.click('#runGo')
     for i in range(51): pg.keyboard.press('Space')
     st=lambda: pg.evaluate("()=>[__bj.G.phase,__bj.G.i]")
     print('after 51', st())

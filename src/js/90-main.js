@@ -30,7 +30,7 @@ $('tHint').onchange = e => { G.hintMove = e.target.checked; if (G.hintMove) G.us
 $('end').onclick = showResults;
 
 /* test hook (read-only view of internals for the browser tests) */
-window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC, heatAdd };
+window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC, heatAdd, gameDecision };
 
 /* sound toggle */
 $('sndChk').checked = SND_ON;
@@ -46,8 +46,11 @@ $('resetYes').onclick = () => {
 };
 
 /* what's new: shown once per update to people who have used the app before */
-const APP_VER = '2026-12-17b';
+const APP_VER = '2026-12-28';
 const WHATS_NEW = [
+  'Practice: pick a mode, then press Deal me in. Nothing starts until you do.',
+  'New table mode: pairs and soft totals only.',
+  'Mistake review has a Clear mistakes button. Game Mode no longer logs cover plays or correct index plays as mistakes.',
   'Pop-up: shows heat out of 100, your bankroll while betting, and a New Shoe notice.',
   'Warm-up drill, Surrender and insurance drill, and a Bet sizing drill with your own spread.',
   'Practice: optional surprise count checks in the middle of a hand.',

@@ -21,6 +21,7 @@
 .mcard h3{margin:0 0 4px;font:700 1.25rem Fraunces,Georgia,serif}
 .mcard.late{display:none}.mcard.late.in{display:block}
 .mcard .seg button,.pg .seg button{color:#3b2a18;border-color:#8a6a35;font-size:.85rem;min-width:0;padding:8px 10px}
+.mcard .btn.ghost[aria-pressed=true],.mcard .btn[aria-pressed=true]{background:#6b1f2a !important;color:#f7f2e5 !important;border-color:#6b1f2a}
 .mcard .seg button[aria-pressed=true],.pg .seg button[aria-pressed=true]{background:#6b1f2a;color:#f7f2e5;border-color:#6b1f2a}
 .mcard .small,.mcard p{color:#6b5638;margin:.3rem 0}
 .mcard .btn.ghost{color:#3b2a18;border-color:#8a6a35}

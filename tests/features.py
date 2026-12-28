@@ -11,7 +11,7 @@ with sync_playwright() as p:
     # ---- flashcards: basic, index, deck estimation
     for sub in ['basic', 'index']:
         pg.evaluate("()=>{__bj.PC.dev=2}")
-        pg.click(f"[data-drill={sub}]"); pg.wait_for_timeout(400)
+        pg.click(f"[data-drill={sub}]"); pg.click("#goBtn"); pg.wait_for_timeout(400)
         for i in range(6):
             pg.click('#dCtl [data-q]'); pg.wait_for_timeout(150)
             pg.click('#qNext'); pg.wait_for_timeout(100)
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     # mistake review (button enabled after reopening menu)
     pg.evaluate("()=>openMenu('practice')"); pg.wait_for_timeout(1500)
     n = pg.evaluate("()=>mistakeCount()")
-    pg.click("[data-drill=miss]"); pg.wait_for_timeout(400)
+    pg.click("[data-drill=miss]"); pg.click("#goBtn"); pg.wait_for_timeout(400)
     for i in range(3):
         ans = pg.evaluate("()=>__bj.G.q.answer")
         pg.click(f"#dCtl [data-q='{ans}']"); pg.wait_for_timeout(100)
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pg.click('#dEnd'); pg.wait_for_timeout(300); pg.click('#again'); pg.wait_for_timeout(600)
     # deck estimation
     pg.evaluate("()=>openMenu('practice')"); pg.wait_for_timeout(1500)
-    pg.click("[data-drill=deck]"); pg.wait_for_timeout(400)
+    pg.click("[data-drill=deck]"); pg.click("#goBtn"); pg.wait_for_timeout(400)
     left = pg.evaluate("()=>Math.round(__bj.G.d.left*2)/2")
     pg.click(f"#dCtl [data-v='{left}']"); pg.wait_for_timeout(200)
     chk('deck estimate exact right', pg.evaluate("()=>__bj.G.ok")==1)

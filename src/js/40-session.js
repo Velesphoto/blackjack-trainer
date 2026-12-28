@@ -124,11 +124,27 @@ function dealRound() {
   G.hands = [me]; G.cur = 0; G.ins = 0;
   G.others = G.seat.filter(Boolean).map(s => ({ cards: [], skill: s.skill }));
   const seats = [...G.others, me];
+  if (K.focus) rigFocus(seats.length);
   seats.forEach(s => s.cards.push(deal())); G.dealer.push(deal());
   seats.forEach(s => s.cards.push(deal())); G.dealer.push(deal(false));
   const up = val(G.dealer[0]);
   if (R().sur === 2 && up >= 10 && !Core.isBlackjack(me.cards)) { G.phase = 'esur'; render(); return; }
   offerInsurance();
+}
+/* Pairs and soft totals mode: swap two cards of the unseen shoe into my two seats, so my hand is a pair or a soft 13 to 20.
+   Only the order of the unseen cards changes, never what is left in the shoe. */
+function rigFocus(n) {
+  const cs = G.shoe.cards, p0 = G.shoe.pos, i1 = p0 + n - 1, i2 = p0 + 2 * n;
+  if (i2 + 6 >= cs.length) return;
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  let a, b;
+  if (Math.random() < 0.5) { a = b = pick(ranks); } else { a = 'A'; b = pick(ranks.slice(1, 9)); if (Math.random() < 0.5) [a, b] = [b, a]; }
+  const bring = (rank, to, avoid) => {
+    if (cs[to].r === rank) return true;
+    for (let j = p0; j < cs.length; j++) if (j !== avoid && cs[j].r === rank) { [cs[to], cs[j]] = [cs[j], cs[to]]; return true; }
+    return false;
+  };
+  if (bring(a, i1, i2)) bring(b, i2, i1);
 }
 function offerInsurance() {
   const me = G.hands[0];
@@ -330,7 +346,8 @@ function gameDecision(h, a) {
   const bB = decideFor(h, 0).play, bD = decideFor(h, 2).play;
   const { t, soft } = total(h.cards), pair = canSplit(h);
   logDecision({ r: G.rounds + 1, d: pair ? 'Pair of ' + (val(h.cards[0]) === 11 ? 'aces' : val(h.cards[0]) + 's') : (soft ? 'Soft ' : 'Hard ') + t, u: upLabel(G.dealer[0]), a, bB, bD, tc: +tc.toFixed(1), okB: a === bB, okD: a === bD });
-  if (a !== bD) recordMistake(h.cards, up, 2, tc);
+  /* Review list: only plays that are wrong by both measures. A correct index play is never a basic-strategy miss, and skipping an index play for basic strategy is a cover play, not a mistake. */
+  if (a !== bD && a !== bB) recordMistake(h.cards, up, 2, tc);
   if (bD !== bB) { if (a === bD) heatAdd(4); else if (a === bB) coverPlay(0.005 * h.bet, 6); }  /* an index play heats; skipping it is cover */
 }
 function coverPlay(cost, cool) { G.cover.n++; G.cover.cost += cost; heatAdd(-cool); toast('Cover play: the pit relaxes a little.'); }

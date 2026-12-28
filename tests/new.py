@@ -69,7 +69,7 @@ with sync_playwright() as p:
 
     # ---------- warm-up ----------
     b, pg, errs = open_page(p); to_menu(pg, 'practice')
-    pg.evaluate("()=>document.querySelector('[data-drill=warm]').click()"); pg.wait_for_timeout(500)
+    pg.evaluate("()=>document.querySelector('[data-drill=warm]').click()"); pg.evaluate("()=>document.getElementById('goBtn').click()"); pg.wait_for_timeout(500)
     for i in range(10):
         pg.evaluate("()=>document.querySelector('#dCtl [data-q]').click()"); pg.wait_for_timeout(150)
         pg.evaluate("()=>document.getElementById('qNext').click()"); pg.wait_for_timeout(150)
@@ -83,7 +83,7 @@ with sync_playwright() as p:
 
     # ---------- surrender / insurance drill ----------
     b, pg, errs = open_page(p); to_menu(pg, 'practice')
-    pg.evaluate("()=>document.querySelector('[data-drill=si]').click()"); pg.wait_for_timeout(400)
+    pg.evaluate("()=>document.querySelector('[data-drill=si]').click()"); pg.evaluate("()=>document.getElementById('goBtn').click()"); pg.wait_for_timeout(400)
     sawNote = False
     for i in range(40):
         pg.evaluate("()=>document.querySelector('#dCtl [data-q]').click()"); pg.wait_for_timeout(60)
@@ -97,7 +97,7 @@ with sync_playwright() as p:
 
     # ---------- bet sizing ----------
     b, pg, errs = open_page(p); to_menu(pg, 'practice')
-    pg.evaluate("()=>document.querySelector('[data-drill=bet]').click()"); pg.wait_for_timeout(400)
+    pg.evaluate("()=>document.querySelector('[data-drill=bet]').click()"); pg.evaluate("()=>document.getElementById('goBtn').click()"); pg.wait_for_timeout(400)
     pg.evaluate("()=>document.querySelector('[data-bs=s] button[data-v=\"4\"]').click()"); pg.wait_for_timeout(100)
     pg.evaluate("()=>document.getElementById('betStart').click()"); pg.wait_for_timeout(200)
     nbtn = pg.evaluate("()=>document.querySelectorAll('#dCtl [data-u]').length"); chk('4 unit buttons', nbtn == 4, nbtn)
@@ -157,4 +157,61 @@ with sync_playwright() as p:
     chk('reset clears all data', left == [], left)
     to_menu(pg, 'game'); chk('limit back to 200 after reset', pg.input_value('#bankIn') == '200')
     chk('no errors bank/reset', not errs, errs); b.close()
+
+    # ---------- mode picker, focus mode, clear mistakes ----------
+    b, pg, errs = open_page(p); to_menu(pg, 'practice')
+    pg.evaluate("()=>document.querySelector('[data-drill=warm]').click()"); pg.wait_for_timeout(500)
+    chk('picking a drill does not start it', pg.evaluate("()=>document.getElementById('drill').hidden") and pg.evaluate("()=>!document.getElementById('menu').hidden"))
+    chk('selection is shown', 'Warm-up' in pg.inner_text('#pickNote') or '2-minute warm-up' in pg.inner_text('#pickNote'), pg.inner_text('#pickNote'))
+    pg.evaluate("()=>document.querySelector('[data-drill=focus]').click()")
+    chk('only one selected', pg.evaluate("()=>document.querySelectorAll('[data-drill][aria-pressed=true]').length") == 1)
+    pg.evaluate("()=>document.getElementById('goBtn').click()"); pg.wait_for_timeout(800)
+    chk('Deal me in starts the picked mode', pg.evaluate("()=>__bj.G.kind")=='table' and pg.evaluate("()=>__bj.K.focus")==1)
+    kinds = []
+    for i in range(14):
+        pg.evaluate("()=>__bj.dealRound()"); pg.wait_for_timeout(100)
+        kinds.append(pg.evaluate("""()=>{const c=__bj.G.hands[0].cards, v=r=>r==='A'?11:'JQK'.includes(r)?10:+r;
+          const pair=v(c[0].r)===v(c[1].r), soft=(c[0].r==='A')!==(c[1].r==='A'); return pair||soft}"""))
+        # finish the round quickly
+        pg.evaluate("()=>{const g=__bj.G; if(g.phase==='esur') __bj.early(false); if(g.phase==='insure') __bj.takeIns(false)}")
+        for _ in range(12):
+            ph = pg.evaluate("()=>__bj.G.phase")
+            if ph == 'play': pg.evaluate("()=>__bj.act('S')")
+            elif ph == 'between': break
+            pg.wait_for_timeout(500)
+        pg.evaluate("()=>{if(__bj.G.phase==='between')__bj.nextRound()}"); pg.wait_for_timeout(100)
+    chk('focus mode deals only pairs and soft hands', all(kinds), kinds)
+    chk('no errors picker', not errs, errs); b.close()
+
+    b, pg, errs = open_page(p); to_menu(pg, 'practice')
+    pg.evaluate("()=>localStorage.setItem('bj-miss',JSON.stringify({'10,6|10|1':{c:['10','6'],u:10,lvl:1,tc:0,n:1,ok:0,t:1},'9,7|10|1':{c:['9','7'],u:10,lvl:1,tc:0,n:1,ok:0,t:2}}))"); pg.reload(); pg.wait_for_timeout(300); to_menu(pg,'practice')
+    n = pg.evaluate("()=>mistakeCount()")
+    chk('seeded mistakes', n >= 1, n)
+    pg.evaluate("()=>document.querySelector('[data-drill=miss]').click()"); pg.evaluate("()=>document.getElementById('goBtn').click()"); pg.wait_for_timeout(500)
+    chk('clear button visible in mistake review', pg.evaluate("()=>!document.getElementById('dClear').hidden"))
+    pg.click('#dClear'); pg.wait_for_timeout(150)
+    chk('confirm names the count', str(n) in pg.inner_text('#clearTxt'))
+    pg.click('#clearNo'); chk('cancel keeps mistakes', pg.evaluate("()=>mistakeCount()") == n)
+    pg.click('#dClear'); pg.click('#clearYes'); pg.wait_for_timeout(500)
+    chk('mistakes wiped', pg.evaluate("()=>mistakeCount()") == 0)
+    chk('back at the menu', pg.evaluate("()=>!document.getElementById('menu').hidden"))
+    chk('mode falls back to table', 'Table session' in pg.inner_text('#pickNote'), pg.inner_text('#pickNote'))
+    pg.evaluate("()=>document.querySelector('[data-drill=basic]').click()"); pg.evaluate("()=>document.getElementById('goBtn').click()"); pg.wait_for_timeout(400)
+    chk('clear button hidden in other drills', pg.evaluate("()=>document.getElementById('dClear').hidden"))
+    chk('no errors clear', not errs, errs); b.close()
+
+    # ---------- game mode mistake rules ----------
+    b, pg, errs = open_page(p); to_menu(pg, 'game')
+    pg.evaluate("()=>{__bj.GC.vary=0;__bj.GC.custom=0;__bj.launch('game')}"); pg.wait_for_timeout(300)
+    def mk(a):
+        pg.evaluate("()=>localStorage.removeItem('bj-miss')")
+        pg.evaluate("""a=>{const g=__bj.G; g.phase='play'; g.dealer=[{r:'3',s:'S',id:1},{r:'9',s:'S',id:2}]; g.hands=[{cards:[{r:'10',s:'S',id:3},{r:'2',s:'H',id:4}],bet:25}]; g.cur=0;
+           g.rc=Math.round(5*Core.cardsLeft(g.shoe)/52); __bj.gameDecision(g.hands[0], a)}""", a)
+        return pg.evaluate("()=>mistakeCount()")
+    tc = pg.evaluate("()=>{const g=__bj.G; g.rc=Math.round(5*__bj.Core.cardsLeft(g.shoe)/52); return __bj.trueC()}")
+    chk('12 v 3 at a high count (tc ~ +5)', tc >= 3, tc)
+    chk('index play (stand) is not logged', mk('S') == 0)
+    chk('skipping the index play for basic (hit) is a cover play, not logged', mk('H') == 0)
+    chk('wrong by both measures is logged', mk('D') == 1)
+    chk('no errors game mistakes', not errs, errs); b.close()
 print('ALL OK' if ok_all else 'SOME FAILED')

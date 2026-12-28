@@ -137,6 +137,7 @@ body:has(#intro:not([hidden])) .rbtn{display:block}
 .mcard h3{margin:0 0 4px;font:700 1.25rem Fraunces,Georgia,serif}
 .mcard.late{display:none}.mcard.late.in{display:block}
 .mcard .seg button,.pg .seg button{color:#3b2a18;border-color:#8a6a35;font-size:.85rem;min-width:0;padding:8px 10px}
+.mcard .btn.ghost[aria-pressed=true],.mcard .btn[aria-pressed=true]{background:#6b1f2a !important;color:#f7f2e5 !important;border-color:#6b1f2a}
 .mcard .seg button[aria-pressed=true],.pg .seg button[aria-pressed=true]{background:#6b1f2a;color:#f7f2e5;border-color:#6b1f2a}
 .mcard .small,.mcard p{color:#6b5638;margin:.3rem 0}
 .mcard .btn.ghost{color:#3b2a18;border-color:#8a6a35}
@@ -277,7 +278,7 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
 
   <!-- Burst drill, flashcards, mistake review and deck estimation all render here -->
   <section id="drill" hidden>
-    <div class="bar"><div class="stat" id="dStat"></div><button class="btn ghost" id="dEnd">End session</button></div>
+    <div class="bar"><div class="stat" id="dStat"></div><button class="btn ghost sm" id="dClear" hidden>Clear mistakes</button><button class="btn ghost" id="dEnd">End session</button></div>
     <div class="felt" style="min-height:420px;justify-content:center"><div class="stage" id="dStage"></div><div class="msg" id="dMsg" aria-live="polite"></div><div id="dCtl"></div></div>
   </section>
   <section id="results" class="res" hidden></section>
@@ -319,6 +320,11 @@ ul.miss{margin:6px 0 14px;padding-left:20px}
   </ul>
   <div class="small"><b>This cannot be undone.</b> If you want to keep anything, copy a backup first from Progress, goal and backup in Practice Mode.</div>
   <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn ghost" id="resetNo">Cancel</button><button class="btn" id="resetYes" style="background:#8f2a2a;color:#fff">Yes, reset everything</button></div>
+</div></div>
+<div class="modal" id="clearM" hidden role="dialog" aria-modal="true" aria-label="Clear mistakes"><div class="mbox">
+  <div class="mhead"><h2>Clear the mistake list?</h2></div>
+  <div class="small" id="clearTxt"></div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn ghost" id="clearNo">Cancel</button><button class="btn" id="clearYes" style="background:#8f2a2a;color:#fff">Clear all mistakes</button></div>
 </div></div>
 <div class="modal" id="newM" hidden role="dialog" aria-modal="true" aria-label="What is new"><div class="mbox">
   <div class="mhead"><h2>What is new</h2><button class="btn ghost sm" id="newX">Got it</button></div>
@@ -902,10 +908,12 @@ function practiceMenu() {
   ${sw('P', 'tot', 'Show hand totals')}${sw('P', 'dist', 'Distractions (chatter, uneven dealing speed)')}</div>
 <div class='mcard' data-i='7♦' style='--rot:2deg;--i:2;grid-column:1'><h3>Table</h3>${sw('P', 'addp', 'Additional players')}
   <div class='ap' ${PC.addp ? '' : 'hidden'}>${sl('P', 'maxp', 'Max players')}${sw('P', 'rand', 'Randomized throughout')}</div></div>
-<div class='mcard' data-i='J♥' style='--rot:-1.5deg;--i:3;grid-column:2'><h3>Drills</h3>
-  <p class='small'>Quick questions that skip the table. They use the rules in Da Rules.</p>
-  <div style='display:flex;flex-wrap:wrap;gap:8px'>
-   <button class='btn sm' data-drill='warm'>2-minute warm-up</button>
+<div class='mcard' data-i='J♥' style='--rot:-1.5deg;--i:3;grid-column:2'><h3>Mode</h3>
+  <p class='small'>Pick one, then press Deal me in. Drills use the rules in Da Rules.</p>
+  <div style='display:flex;flex-wrap:wrap;gap:8px' id='modePick'>
+   <button class='btn ghost sm' data-drill='table'>Table session</button>
+   <button class='btn ghost sm' data-drill='focus'>Table: pairs and soft totals</button>
+   <button class='btn ghost sm' data-drill='warm'>2-minute warm-up</button>
    <button class='btn ghost sm' data-drill='basic'>Basic flashcards</button>
    <button class='btn ghost sm' data-drill='index'>Index flashcards</button>
    <button class='btn ghost sm' data-drill='miss' ${n ? '' : 'disabled'}>Mistake review (${n})</button>
@@ -914,13 +922,13 @@ function practiceMenu() {
    <button class='btn ghost sm' data-drill='run'>Full-deck run</button>
    <button class='btn ghost sm' data-drill='si'>Surrender and insurance</button>
    <button class='btn ghost sm' data-drill='bet'>Bet sizing</button></div>
-  <p class='small'>The warm-up is 10 flashcards and one short count burst. Bet sizing uses your own spread and a true count minus 1 ramp.</p>
+  <p class='small'>Pairs and soft totals deals you only pairs and soft hands, so you get far more practice on the plays that trip people up. The count still works, but it drifts because those hands are dealt on purpose. The warm-up is 10 flashcards and one short count burst. Bet sizing uses your own spread and a true count minus 1 ramp.</p>
   <p class='small'>Index flashcards use the Count deviations setting (Illustrious 18 when it is Off).</p></div>
 <div class='mcard' data-i='5♣' style='--rot:1deg;--i:4;grid-column:1'><h3>Daily goal</h3>
   <p><b>${done}</b> of <b>${goal}</b> right counts under 3 seconds today${st ? ` · ${st}-day streak` : ''}</p>
   <div class='goalbar'><i style='width:${Math.min(100, done / goal * 100)}%'></i></div>
   <button class='btn ghost sm' id='progBtn'>Progress, goal and backup</button></div>
-<div class='mcard' data-i='Q♥' style='--rot:-1.5deg;--i:5;grid-column:2'><h3>Ready?</h3><button class='btn' id='goBtn'>Deal me in</button></div>`;
+<div class='mcard' data-i='Q♥' style='--rot:-1.5deg;--i:5;grid-column:2'><h3>Ready?</h3><p class='small' id='pickNote'></p><button class='btn' id='goBtn'>Deal me in</button></div>`;
 }
 
 function gameMenu() {
@@ -965,7 +973,7 @@ function openMenu(kind) {
   $('dk2').hidden = false; $('dkt1').textContent = 'Game Mode';
   $('dk1').classList.toggle('sel', kind === 'game'); $('dk2').classList.toggle('sel', kind === 'practice');
   m.hidden = false; m.innerHTML = kind === 'game' ? gameMenu() : practiceMenu();
-  $('goBtn').onclick = () => launch(kind);
+  $('goBtn').onclick = () => (kind === 'practice' ? startPicked() : launch(kind));
   if (kind === 'game') {
     const bi = $('bankIn'), note = $('bankNote'), mx = gameStart();
     bi.oninput = () => { bi.value = bi.value.replace(/\D/g, '').slice(0, 7); GC.bank = parseInt(bi.value, 10) || 0; note.classList.toggle('bad', GC.bank > mx); };
@@ -977,7 +985,11 @@ function openMenu(kind) {
       const c = m.querySelector('.late'); c.classList.remove('in'); void c.offsetWidth; if (GC.custom) c.classList.add('in');
     };
   } else {
-    m.querySelectorAll('[data-drill]').forEach(b => (b.onclick = () => launchDrill(b.dataset.drill)));
+    if (PICK === 'miss' && !mistakeCount()) PICK = 'table';
+    const note = $('pickNote'), btns = [...m.querySelectorAll('[data-drill]')];
+    const paint = () => { btns.forEach(b => b.setAttribute('aria-pressed', b.dataset.drill === PICK)); note.textContent = 'Selected: ' + PICK_NAME[PICK] + '. Nothing starts until you press Deal me in.'; };
+    btns.forEach(b => (b.onclick = () => { PICK = b.dataset.drill; paint(); }));
+    paint();
     $('progBtn').onclick = openProgress;
   }
   fillBook(kind);
@@ -1004,8 +1016,16 @@ function showIntro() {
 }
 
 /* Start whatever the menu is set up for */
-function launch(kind) {
-  K = buildConfig(kind); saveSettings();
+/* Practice menu: choosing a mode only selects it; Deal me in starts it */
+let PICK = 'table';
+const PICK_NAME = { table: 'Table session', focus: 'Table: pairs and soft totals', warm: '2-minute warm-up', basic: 'Basic flashcards', index: 'Index flashcards', miss: 'Mistake review', deck: 'Deck estimation', pairs: 'Pair counting', run: 'Full-deck run', si: 'Surrender and insurance', bet: 'Bet sizing' };
+function startPicked() {
+  if (PICK === 'table') launch('practice');
+  else if (PICK === 'focus') launch('practice', { focus: 1 });
+  else launchDrill(PICK);
+}
+function launch(kind, o) {
+  K = buildConfig(kind); K.focus = o && o.focus ? 1 : 0; saveSettings();
   K.burst ? startBurst() : startSession();
 }
 function launchDrill(kind) {
@@ -1140,11 +1160,27 @@ function dealRound() {
   G.hands = [me]; G.cur = 0; G.ins = 0;
   G.others = G.seat.filter(Boolean).map(s => ({ cards: [], skill: s.skill }));
   const seats = [...G.others, me];
+  if (K.focus) rigFocus(seats.length);
   seats.forEach(s => s.cards.push(deal())); G.dealer.push(deal());
   seats.forEach(s => s.cards.push(deal())); G.dealer.push(deal(false));
   const up = val(G.dealer[0]);
   if (R().sur === 2 && up >= 10 && !Core.isBlackjack(me.cards)) { G.phase = 'esur'; render(); return; }
   offerInsurance();
+}
+/* Pairs and soft totals mode: swap two cards of the unseen shoe into my two seats, so my hand is a pair or a soft 13 to 20.
+   Only the order of the unseen cards changes, never what is left in the shoe. */
+function rigFocus(n) {
+  const cs = G.shoe.cards, p0 = G.shoe.pos, i1 = p0 + n - 1, i2 = p0 + 2 * n;
+  if (i2 + 6 >= cs.length) return;
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  let a, b;
+  if (Math.random() < 0.5) { a = b = pick(ranks); } else { a = 'A'; b = pick(ranks.slice(1, 9)); if (Math.random() < 0.5) [a, b] = [b, a]; }
+  const bring = (rank, to, avoid) => {
+    if (cs[to].r === rank) return true;
+    for (let j = p0; j < cs.length; j++) if (j !== avoid && cs[j].r === rank) { [cs[to], cs[j]] = [cs[j], cs[to]]; return true; }
+    return false;
+  };
+  if (bring(a, i1, i2)) bring(b, i2, i1);
 }
 function offerInsurance() {
   const me = G.hands[0];
@@ -1346,7 +1382,8 @@ function gameDecision(h, a) {
   const bB = decideFor(h, 0).play, bD = decideFor(h, 2).play;
   const { t, soft } = total(h.cards), pair = canSplit(h);
   logDecision({ r: G.rounds + 1, d: pair ? 'Pair of ' + (val(h.cards[0]) === 11 ? 'aces' : val(h.cards[0]) + 's') : (soft ? 'Soft ' : 'Hard ') + t, u: upLabel(G.dealer[0]), a, bB, bD, tc: +tc.toFixed(1), okB: a === bB, okD: a === bD });
-  if (a !== bD) recordMistake(h.cards, up, 2, tc);
+  /* Review list: only plays that are wrong by both measures. A correct index play is never a basic-strategy miss, and skipping an index play for basic strategy is a cover play, not a mistake. */
+  if (a !== bD && a !== bB) recordMistake(h.cards, up, 2, tc);
   if (bD !== bB) { if (a === bD) heatAdd(4); else if (a === bB) coverPlay(0.005 * h.bet, 6); }  /* an index play heats; skipping it is cover */
 }
 function coverPlay(cost, cool) { G.cover.n++; G.cover.cost += cost; heatAdd(-cool); toast('Cover play: the pit relaxes a little.'); }
@@ -1736,7 +1773,7 @@ function accHTML() {
 $('accBtn').onclick = () => { $('accB').innerHTML = accHTML(); $('accM').hidden = false; };
 $('accX').onclick = () => ($('accM').hidden = true);
 $('accM').onclick = e => { if (e.target.id === 'accM') e.target.hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('resetM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('resetM').hidden = true; $('clearM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
 
 /* ---------- results ---------- */
 function showResults() {
@@ -1762,7 +1799,7 @@ function practiceResults() {
   const burst = G.kind === 'burst', sysName = Core.SYSTEMS[K.sys].name;
   if (ov !== null && !G.usedHint && !G.usedCount && ov > getBest()) store.set(KEYS.best, ov);
   if (ov !== null && !G.saved) { G.saved = true; saveHist({ m: burst ? 'drill' : 'table', s: ov, a: n ? Math.round(okc / n * 100) : null, t: n ? +avg.toFixed(1) : null, sys: K.sys }); }
-  const meta = burst ? `${K.len} cards at ${K.speed / 1000}s · ${G.rounds} bursts` : `${G.rounds} hands · ${K.rules.h17 ? 'dealer hits soft 17' : 'dealer stands on 17'} · ${K.players} other players · count checks ${K.every ? 'every ' + K.every : 'off'}`;
+  const meta = burst ? `${K.len} cards at ${K.speed / 1000}s · ${G.rounds} bursts` : `${G.rounds} hands · ${K.rules.h17 ? 'dealer hits soft 17' : 'dealer stands on 17'} · ${K.players} other players · count checks ${K.every ? 'every ' + K.every : 'off'}${K.focus ? ' · pairs and soft totals only' : ''}`;
   $('results').innerHTML = ov === null ? '<div class="grade"><div><h2>No scored answers yet</h2><p class="small">Play a hand or finish a burst to get a score.</p></div></div><p><button class="btn" id="again">Back to menu</button></p>' :
     `<div class="grade"><div class="g">${gradeOf(ov)}</div><div><h2>Session score ${ov}</h2><div class="small">${K.rules.decks}-deck shoe · ${sysName} · ${meta}${G.usedHint || G.usedCount ? '<br>Hints or a visible count were used, so this score won’t count as a personal best.' : ''}</div></div></div>
     <div class="grid">${tile('Count accuracy', n ? Math.round(okc / n * 100) + '%' : '–', okc + ' of ' + n + ' checks')}${tile('Average answer time', n ? avg.toFixed(1) + 's' : '–', okT.length ? 'Fastest right: ' + Math.min(...okT).toFixed(1) + 's' : '')}
@@ -1862,7 +1899,7 @@ $('progM').onclick = e => { if (e.target.id === 'progM') $('progX').onclick(); }
    ========================================================================== */
 function showDrill() {
   ['intro', 'table', 'results'].forEach(id => ($(id).hidden = true));
-  $('drill').hidden = false; document.body.classList.remove('prac', 'tbl'); $('chartBtn').hidden = false;
+  $('dClear').hidden = true; $('drill').hidden = false; document.body.classList.remove('prac', 'tbl'); $('chartBtn').hidden = false;
 }
 const randomCard = r => ({ r, s: pick(Core.SUITS), id: ++CID });
 const upCardOf = u => randomCard(u === 11 ? 'A' : u === 10 ? pick(['10', 'J', 'Q', 'K']) : String(u));
@@ -1979,6 +2016,7 @@ function nextQ() {
 }
 function renderQ() {
   const q = G.q;
+  $('dClear').hidden = G.sub !== 'miss';
   if (q.type === 'pair') return renderPair();
   $('dStat').textContent = `${QTITLE[G.sub]} · ${G.ok} right of ${G.n}${G.sub === 'miss' ? ' · ' + mistakeCount() + ' left in review' : ''}`;
   $('dStage').innerHTML = `<div class="q"><div class="small">Dealer shows</div><div class="cards">${cardHTML(q.upCard)}</div>
@@ -2071,6 +2109,18 @@ function answerTC() {
 /* ---------- ending a drill ---------- */
 const endDrill = () => showResults();
 $('dEnd').onclick = () => showResults();
+/* Mistake review: wipe the whole list so a backlog does not pile up (asks first) */
+$('dClear').onclick = () => {
+  $('clearTxt').innerHTML = `This removes all <b>${mistakeCount()}</b> mistakes waiting in review. Your scores, history and progress stay as they are. This cannot be undone.`;
+  $('clearM').hidden = false; $('clearNo').focus();
+};
+$('clearNo').onclick = () => ($('clearM').hidden = true);
+$('clearM').onclick = e => { if (e.target.id === 'clearM') e.target.hidden = true; };
+$('clearYes').onclick = () => {
+  store.set(KEYS.miss, {}); $('clearM').hidden = true;
+  if (G) G.alive = false;
+  showIntro(); toast('Mistake list cleared.');
+};
 function quizResults() {
   const deck = G.kind === 'deck', n = deck ? G.n + G.tcN : G.n, ok = deck ? G.ok + G.close + G.tcOk : G.ok, pct = n ? Math.round(ok / n * 100) : null;
   const avg = G.times.length ? G.times.reduce((a, b) => a + b, 0) / G.times.length / 1000 : null;
@@ -2235,7 +2285,7 @@ $('tHint').onchange = e => { G.hintMove = e.target.checked; if (G.hintMove) G.us
 $('end').onclick = showResults;
 
 /* test hook (read-only view of internals for the browser tests) */
-window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC, heatAdd };
+window.__bj = { runNext, get G() { return G; }, get K() { return K; }, Core, PC, GC, STD, act, dealRound, nextRound, submitCountValue, launch, showResults, takeIns, early, trueC, heatAdd, gameDecision };
 
 /* sound toggle */
 $('sndChk').checked = SND_ON;
@@ -2251,8 +2301,11 @@ $('resetYes').onclick = () => {
 };
 
 /* what's new: shown once per update to people who have used the app before */
-const APP_VER = '2026-12-17b';
+const APP_VER = '2026-12-28';
 const WHATS_NEW = [
+  'Practice: pick a mode, then press Deal me in. Nothing starts until you do.',
+  'New table mode: pairs and soft totals only.',
+  'Mistake review has a Clear mistakes button. Game Mode no longer logs cover plays or correct index plays as mistakes.',
   'Pop-up: shows heat out of 100, your bankroll while betting, and a New Shoe notice.',
   'Warm-up drill, Surrender and insurance drill, and a Bet sizing drill with your own spread.',
   'Practice: optional surprise count checks in the middle of a hand.',

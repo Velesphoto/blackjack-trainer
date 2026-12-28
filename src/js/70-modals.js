@@ -80,7 +80,7 @@ function accHTML() {
 $('accBtn').onclick = () => { $('accB').innerHTML = accHTML(); $('accM').hidden = false; };
 $('accX').onclick = () => ($('accM').hidden = true);
 $('accM').onclick = e => { if (e.target.id === 'accM') e.target.hidden = true; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('resetM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('newM').hidden = true; $('resetM').hidden = true; $('clearM').hidden = true; $('accM').hidden = true; $('chartM').hidden = true; $('progM').hidden = true; } });
 
 /* ---------- results ---------- */
 function showResults() {
@@ -106,7 +106,7 @@ function practiceResults() {
   const burst = G.kind === 'burst', sysName = Core.SYSTEMS[K.sys].name;
   if (ov !== null && !G.usedHint && !G.usedCount && ov > getBest()) store.set(KEYS.best, ov);
   if (ov !== null && !G.saved) { G.saved = true; saveHist({ m: burst ? 'drill' : 'table', s: ov, a: n ? Math.round(okc / n * 100) : null, t: n ? +avg.toFixed(1) : null, sys: K.sys }); }
-  const meta = burst ? `${K.len} cards at ${K.speed / 1000}s · ${G.rounds} bursts` : `${G.rounds} hands · ${K.rules.h17 ? 'dealer hits soft 17' : 'dealer stands on 17'} · ${K.players} other players · count checks ${K.every ? 'every ' + K.every : 'off'}`;
+  const meta = burst ? `${K.len} cards at ${K.speed / 1000}s · ${G.rounds} bursts` : `${G.rounds} hands · ${K.rules.h17 ? 'dealer hits soft 17' : 'dealer stands on 17'} · ${K.players} other players · count checks ${K.every ? 'every ' + K.every : 'off'}${K.focus ? ' · pairs and soft totals only' : ''}`;
   $('results').innerHTML = ov === null ? '<div class="grade"><div><h2>No scored answers yet</h2><p class="small">Play a hand or finish a burst to get a score.</p></div></div><p><button class="btn" id="again">Back to menu</button></p>' :
     `<div class="grade"><div class="g">${gradeOf(ov)}</div><div><h2>Session score ${ov}</h2><div class="small">${K.rules.decks}-deck shoe · ${sysName} · ${meta}${G.usedHint || G.usedCount ? '<br>Hints or a visible count were used, so this score won’t count as a personal best.' : ''}</div></div></div>
     <div class="grid">${tile('Count accuracy', n ? Math.round(okc / n * 100) + '%' : '–', okc + ' of ' + n + ' checks')}${tile('Average answer time', n ? avg.toFixed(1) + 's' : '–', okT.length ? 'Fastest right: ' + Math.min(...okT).toFixed(1) + 's' : '')}

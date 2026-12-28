@@ -4,7 +4,7 @@
    ========================================================================== */
 function showDrill() {
   ['intro', 'table', 'results'].forEach(id => ($(id).hidden = true));
-  $('drill').hidden = false; document.body.classList.remove('prac', 'tbl'); $('chartBtn').hidden = false;
+  $('dClear').hidden = true; $('drill').hidden = false; document.body.classList.remove('prac', 'tbl'); $('chartBtn').hidden = false;
 }
 const randomCard = r => ({ r, s: pick(Core.SUITS), id: ++CID });
 const upCardOf = u => randomCard(u === 11 ? 'A' : u === 10 ? pick(['10', 'J', 'Q', 'K']) : String(u));
@@ -121,6 +121,7 @@ function nextQ() {
 }
 function renderQ() {
   const q = G.q;
+  $('dClear').hidden = G.sub !== 'miss';
   if (q.type === 'pair') return renderPair();
   $('dStat').textContent = `${QTITLE[G.sub]} · ${G.ok} right of ${G.n}${G.sub === 'miss' ? ' · ' + mistakeCount() + ' left in review' : ''}`;
   $('dStage').innerHTML = `<div class="q"><div class="small">Dealer shows</div><div class="cards">${cardHTML(q.upCard)}</div>
@@ -213,6 +214,18 @@ function answerTC() {
 /* ---------- ending a drill ---------- */
 const endDrill = () => showResults();
 $('dEnd').onclick = () => showResults();
+/* Mistake review: wipe the whole list so a backlog does not pile up (asks first) */
+$('dClear').onclick = () => {
+  $('clearTxt').innerHTML = `This removes all <b>${mistakeCount()}</b> mistakes waiting in review. Your scores, history and progress stay as they are. This cannot be undone.`;
+  $('clearM').hidden = false; $('clearNo').focus();
+};
+$('clearNo').onclick = () => ($('clearM').hidden = true);
+$('clearM').onclick = e => { if (e.target.id === 'clearM') e.target.hidden = true; };
+$('clearYes').onclick = () => {
+  store.set(KEYS.miss, {}); $('clearM').hidden = true;
+  if (G) G.alive = false;
+  showIntro(); toast('Mistake list cleared.');
+};
 function quizResults() {
   const deck = G.kind === 'deck', n = deck ? G.n + G.tcN : G.n, ok = deck ? G.ok + G.close + G.tcOk : G.ok, pct = n ? Math.round(ok / n * 100) : null;
   const avg = G.times.length ? G.times.reduce((a, b) => a + b, 0) / G.times.length / 1000 : null;
